@@ -85,8 +85,8 @@ else
 fi
 
 # ---------- 2. 构建并打版本标签 ----------
-echo "[2/4] 构建后端镜像"
-docker compose -p "$PROJECT" -f "$COMPOSE_FILE" build backend \
+echo "[2/4] 构建后端与智能体镜像"
+docker compose -p "$PROJECT" -f "$COMPOSE_FILE" build backend agent \
   || { echo "[错误] 镜像构建失败"; notify "部署失败" "镜像构建失败，未影响线上容器\n提交 $(SHORT_SHA)"; exit 1; }
 
 TS_TAG="$(date '+%Y%m%d-%H%M%S')"

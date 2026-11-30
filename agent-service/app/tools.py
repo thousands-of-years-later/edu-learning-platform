@@ -1,8 +1,8 @@
 """智能体工具注册表与执行器。
 
-只暴露 6 个工具，schema 同时用于 function calling 与服务端校验。
-工具本身没有副作用（除 save_memory 会回调 Java 写库、PPT 会生成文件），
-副作用类工具在 act 循环里另有次数上限。
+只暴露 5 个工具，schema 同时用于 function calling 与服务端校验。
+工具本身没有副作用（除 PPT 会生成文件），需要生成产物的工具在 act 循环里另有次数上限。
+长期记忆不走工具：由模型在答复尾部输出候选标记，前端确认后再写库。
 """
 import asyncio
 import json
@@ -127,25 +127,6 @@ TOOLS: List[Dict[str, Any]] = [
             },
         },
     },
-    {
-        "type": "function",
-        "function": {
-            "name": "save_memory",
-            "description": (
-                "把用户明确要求长期记住的偏好或事实写入长期记忆。"
-                "仅在用户说出“记住/以后都/我的偏好是”时调用；临时参数与模型推断不得写入。"
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "content": {"type": "string", "minLength": 1, "maxLength": 500,
-                                "description": "一条独立、可复用的事实或偏好，陈述句"},
-                },
-                "required": ["content"],
-                "additionalProperties": False,
-            },
-        },
-    },
 ]
 
 TIMEOUTS = {
@@ -154,13 +135,9 @@ TIMEOUTS = {
     "query_learning_stats": 20,
     "summarize_video": 120,
     "generate_ppt": 120,
-    "save_memory": 10,
 }
 
 MAX_CALLS = {"summarize_video": 1, "generate_ppt": 1}
-
-# 敏感信息不写记忆：手机号 / 身份证 / 邮箱 / 密钥
-_SENSITIVE = ("手机号", "身份证", "银行卡", "密码", "密钥", "住址", "手机号码")
 
 
 class ToolContext:
@@ -275,37 +252,12 @@ async def _generate_ppt(args: Dict[str, Any], ctx: ToolContext) -> Dict[str, Any
     }
 
 
-async def _save_memory(args: Dict[str, Any], ctx: ToolContext) -> Dict[str, Any]:
-    content = str(_param(args, "content")).strip()
-    if len(content) > 500:
-        raise ToolError("PARAM_INVALID", f"记忆最长 500 字（当前 {len(content)} 字）")
-    if any(word in content for word in _SENSITIVE):
-        raise ToolError("PARAM_INVALID", "记忆内容包含敏感信息，不能保存",
-                        "只保存学习偏好，不要保存手机号/身份证/密钥等")
-    url = f"{config.BACKEND_INTERNAL_URL}/internal/agent/memory"
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.post(
-                url,
-                headers={"x-internal-token": config.AGENT_INTERNAL_TOKEN},
-                json={"userId": ctx.user_id, "content": content, "source": "agent"},
-            )
-    except Exception as exc:
-        raise ToolError("TOOL_ERROR", f"记忆服务不可用: {exc}", "稍后再试或直接告诉用户稍后手动保存")
-    if response.status_code >= 400:
-        detail = response.text[:200]
-        raise ToolError("TOOL_ERROR", f"记忆保存失败（{response.status_code}）: {detail}")
-    data = response.json()
-    return {"memoryId": data.get("memoryId"), "content": data.get("content", content)}
-
-
 _HANDLERS = {
     "search_course": _search_course,
     "ask_community": _ask_community,
     "query_learning_stats": _query_learning_stats,
     "summarize_video": _summarize_video,
     "generate_ppt": _generate_ppt,
-    "save_memory": _save_memory,
 }
 
 

@@ -194,7 +194,7 @@ public class ApiV1AgentActController
                     refs = objectMapper.convertValue(output.get("refs"), List.class);
                 }
                 for (String key : new String[]{"rounds", "maxSteps", "toolCallCount", "truncated",
-                        "stepCount", "degraded", "degradeReason", "errorCode"})
+                        "stepCount", "degraded", "degradeReason", "errorCode", "memoryCandidates"})
                 {
                     if (output.has(key))
                     {
@@ -222,6 +222,7 @@ public class ApiV1AgentActController
 
         String answer = "";
         List<Object> refs = List.of();
+        List<Object> memoryCandidates = List.of();
         int rounds = 0;
         int toolCallCount = 0;
         boolean truncated = false;
@@ -237,6 +238,13 @@ public class ApiV1AgentActController
             payload.put("userId", userId);
             payload.put("taskId", "act-" + taskId);
             payload.put("maxSteps", maxSteps);
+
+            // 与 /chat 一致：带上当前用户的长期记忆，由 Python 拼成第二条 system 消息
+            List<String> memories = AgentMemorySupport.texts(agentService, userId);
+            if (!memories.isEmpty())
+            {
+                payload.put("memories", memories);
+            }
 
             HttpClient client = HttpClient.newBuilder()
                     .version(HttpClient.Version.HTTP_1_1)
@@ -292,6 +300,12 @@ public class ApiV1AgentActController
                         {
                             refs = objectMapper.convertValue(node.get("refs"), List.class);
                         }
+                        // 长期记忆候选：与 /chat 同结构，前端确认后才写库
+                        if (node.has("memoryCandidates") && node.get("memoryCandidates").isArray())
+                        {
+                            memoryCandidates = objectMapper.convertValue(
+                                    node.get("memoryCandidates"), List.class);
+                        }
                     }
                     else if ("error".equals(type))
                     {
@@ -330,6 +344,7 @@ public class ApiV1AgentActController
                 Map<String, Object> output = new LinkedHashMap<>();
                 output.put("answer", answer == null ? "" : answer);
                 output.put("refs", refs);
+                output.put("memoryCandidates", memoryCandidates);
                 output.put("rounds", rounds);
                 output.put("maxSteps", maxSteps);
                 output.put("toolCallCount", toolCallCount);
@@ -354,6 +369,7 @@ public class ApiV1AgentActController
             Map<String, Object> output = new LinkedHashMap<>();
             output.put("answer", answer);
             output.put("refs", refs);
+            output.put("memoryCandidates", memoryCandidates);
             output.put("rounds", rounds);
             output.put("maxSteps", maxSteps);
             output.put("toolCallCount", toolCallCount);

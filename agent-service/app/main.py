@@ -69,6 +69,8 @@ class ActRequest(BaseModel):
     userId: int = 0
     taskId: Optional[str] = None
     maxSteps: int = Field(default=8, ge=1, le=10)
+    # 用户长期记忆（Java 侧注入），与 /chat 一致
+    memories: list[str] = []
 
 
 @app.get("/internal/health")
@@ -185,7 +187,7 @@ async def rag_ingest():
 @app.post("/internal/agent/act", dependencies=[Depends(verify_token)])
 async def agent_act(body: ActRequest):
     try:
-        return await act.run(body.goal, body.userId, body.taskId or "", body.maxSteps)
+        return await act.run(body.goal, body.userId, body.taskId or "", body.maxSteps, body.memories)
     except Exception as exc:
         logger.exception("agent act failed")
         raise HTTPException(status_code=500, detail=str(exc))
@@ -195,7 +197,8 @@ async def agent_act(body: ActRequest):
 async def agent_act_stream(body: ActRequest):
     async def generate():
         try:
-            async for item in act.stream_act(body.goal, body.userId, body.taskId or "", body.maxSteps):
+            async for item in act.stream_act(body.goal, body.userId, body.taskId or "",
+                                             body.maxSteps, body.memories):
                 yield json.dumps(item, ensure_ascii=False, default=str) + "\n"
         except Exception as exc:
             logger.exception("agent act stream failed")

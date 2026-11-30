@@ -63,10 +63,6 @@ public class ApiV1AgentController extends BaseController
     /** 单次对话最多带 3 张图，控制延迟与费用 */
     private static final int MAX_CHAT_IMAGES = 3;
 
-    /** 注入模型的长期记忆：最多 20 条、单条 200 字，避免撑爆 prompt */
-    private static final int MEMORY_MAX_INJECT = 20;
-    private static final int MEMORY_CONTENT_MAX = 200;
-
     /** 只传图不带文字时，用于落库展示与会话标题 */
     private static final String DEFAULT_IMAGE_QUESTION = "请描述这张图片的内容";
 
@@ -510,22 +506,10 @@ public class ApiV1AgentController extends BaseController
         return ajax;
     }
 
-    /** 注入模型的长期记忆文本：最多 20 条，单条截 200 字 */
+    /** 注入模型的长期记忆文本：最多 20 条，单条截 200 字（与 act 共用同一口径） */
     private List<String> memoryTexts(Long userId)
     {
-        List<String> texts = new ArrayList<>();
-        List<AgentMemory> memories = agentService.listMemories(userId);
-        for (int i = 0; i < memories.size() && i < MEMORY_MAX_INJECT; i++)
-        {
-            String content = memories.get(i).getContent();
-            if (StringUtils.isEmpty(content))
-            {
-                continue;
-            }
-            texts.add(content.length() > MEMORY_CONTENT_MAX
-                    ? content.substring(0, MEMORY_CONTENT_MAX) : content);
-        }
-        return texts;
+        return AgentMemorySupport.texts(agentService, userId);
     }
 
     private void streamChat(Long userId, Long sessionId, Map<String, Object> payload, String requestId)

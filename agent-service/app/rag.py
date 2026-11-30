@@ -84,6 +84,16 @@ def _split_memory_candidates(answer: str) -> tuple[str, List[Dict[str, str]]]:
     return clean, candidates
 
 
+def _drop_known(candidates: List[Dict[str, str]],
+                memories: Optional[List[str]]) -> List[Dict[str, str]]:
+    """丢掉与已注入记忆重复的候选，避免用户点"记住"后写出重复行。"""
+    known = {_normalize_memory(text) for text in (memories or []) if text}
+    if not known:
+        return candidates
+    return [c for c in candidates
+            if _normalize_memory(c.get("content", "")) not in known]
+
+
 def _load() -> Dict[str, Any]:
     path: Path = config.RAG_INDEX_FILE
     if not path.exists():
@@ -289,6 +299,7 @@ async def ask(course_id: Optional[int], question: str,
     messages = _build_messages(question, chunks, history, images, memories, allow_memory_candidates=True)
     answer = await llm.chat(messages, temperature=0.2, max_tokens=1000)
     clean, candidates = _split_memory_candidates(answer)
+    candidates = _drop_known(candidates, memories)
     result: Dict[str, Any] = {"answer": _strip_source_tags(clean), "refs": _refs_of(chunks), "retrieved": len(chunks)}
     if candidates:
         result["memoryCandidates"] = candidates

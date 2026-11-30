@@ -194,7 +194,7 @@ public class ApiV1AgentActController
                     refs = objectMapper.convertValue(output.get("refs"), List.class);
                 }
                 for (String key : new String[]{"rounds", "maxSteps", "toolCallCount", "truncated",
-                        "stepCount", "degraded", "degradeReason", "errorCode", "memoryCandidates"})
+                        "stepCount", "degraded", "degradeReason", "errorCode", "memoryCandidates", "intent"})
                 {
                     if (output.has(key))
                     {
@@ -230,6 +230,8 @@ public class ApiV1AgentActController
         String errorMessage = null;
         int stepCount = 0;
         boolean canceled = false;
+        // 问题分层结果（domain/identity/offtopic/safety/general…），前端据此换标签
+        String intent = "domain";
 
         try
         {
@@ -296,6 +298,7 @@ public class ApiV1AgentActController
                         rounds = node.path("rounds").asInt(0);
                         toolCallCount = node.path("toolCallCount").asInt(0);
                         truncated = node.path("truncated").asBoolean(false);
+                        intent = node.path("intent").asText(intent);
                         if (node.has("refs") && node.get("refs").isArray())
                         {
                             refs = objectMapper.convertValue(node.get("refs"), List.class);
@@ -355,6 +358,7 @@ public class ApiV1AgentActController
                 output.put("errorMessage", errorMessage == null ? "" : errorMessage);
                 output.put("degraded", true);
                 output.put("degradeReason", degradeReason(errorCode));
+                output.put("intent", intent);
                 agentService.markFailedWithOutput(taskId, errorMsg,
                         objectMapper.writeValueAsString(output));
                 return;
@@ -376,6 +380,7 @@ public class ApiV1AgentActController
             output.put("truncated", truncated);
             output.put("stepCount", stepCount);
             output.put("status", errorCode == null ? "SUCCESS" : "FAILED");
+            output.put("intent", intent);
             agentService.markSuccess(taskId, objectMapper.writeValueAsString(output));
         }
         catch (Exception e)

@@ -521,6 +521,7 @@ public class ApiV1AgentController extends BaseController
 
         StringBuilder answer = new StringBuilder();
         Object refsObject = null;
+        String intent = null;
         boolean finished = false;
 
         try
@@ -583,6 +584,7 @@ public class ApiV1AgentController extends BaseController
                     if (Boolean.TRUE.equals(event.get("done")))
                     {
                         refsObject = event.get("refs");
+                        intent = event.get("intent") == null ? null : String.valueOf(event.get("intent"));
                         finished = true;
                         break;
                     }
@@ -607,6 +609,7 @@ public class ApiV1AgentController extends BaseController
             done.put("messageId", assistant.getMessageId());
             done.put("answer", answer.toString());
             done.put("refs", refs);
+            done.put("intent", intent == null ? "domain" : intent);
             wsEventPublisher.publish("agent.done", done, "user:" + userId);
         }
         catch (Exception e)

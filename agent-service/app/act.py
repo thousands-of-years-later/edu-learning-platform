@@ -14,7 +14,7 @@ import json
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 
-from . import llm, tools
+from . import config, intent, llm, tools
 from .rag import MEMORY_RULE, _drop_known, _split_memory_candidates
 
 MAX_STEPS_HARD = 10
@@ -88,6 +88,25 @@ async def stream_act(
         return
 
     max_steps = max(1, min(int(max_steps or 8), MAX_STEPS_HARD))
+    # 身份/能力/寒暄/安全类：不建循环、不调工具，直接给固定答复（域外不拦，执行入口可能正常）
+    intent_name = intent.DOMAIN
+    if config.INTENT_ROUTER:
+        detected = intent.classify(goal)
+        if detected in intent.ACT_SHORT_CIRCUIT:
+            yield {
+                "type": "final",
+                "answer": intent.reply(detected, goal),
+                "rounds": 0,
+                "maxSteps": max_steps,
+                "toolCallCount": 0,
+                "truncated": False,
+                "refs": [],
+                "intent": detected,
+            }
+            return
+        # 通用类仍交给模型（可能用到学习统计工具），只是标注意图给前端
+        if detected == intent.GENERAL:
+            intent_name = intent.GENERAL
     # 记忆注入与候选产出都对齐 /chat：末尾追加 MEMORY_RULE，答案尾部标记由 _split_memory_candidates 解析
     messages: List[Dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT + "\n" + MEMORY_RULE},
@@ -123,6 +142,7 @@ async def stream_act(
             "toolCallCount": tool_calls_total,
             "truncated": truncated,
             "refs": _dedup_refs(refs),
+            "intent": intent_name,
         }
         if candidates:
             event["memoryCandidates"] = candidates
@@ -257,6 +277,7 @@ async def run(goal: str, user_id: int = 0, task_id: str = "", max_steps: int = 8
         "steps": steps,
         "refs": refs,
         "memoryCandidates": memory_candidates,
+        "intent": meta.get("intent", intent.DOMAIN),
         "rounds": meta.get("rounds", 0),
         "maxSteps": meta.get("maxSteps", max_steps),
         "toolCallCount": meta.get("toolCallCount", 0),

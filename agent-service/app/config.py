@@ -68,6 +68,9 @@ MAX_SQL_ROWS = 200
 LLM_TIMEOUT_SECONDS = 30
 LLM_RETRIES = 2
 
+# 问题分层开关：身份/能力/寒暄/域外/安全类不检索、不调模型，直接走固定话术
+INTENT_ROUTER = _env("INTENT_ROUTER_ENABLED", "true").lower() not in ("0", "false", "no", "off")
+
 
 def require(name: str, value: str) -> str:
     if not value:

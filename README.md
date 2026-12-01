@@ -42,6 +42,7 @@
 - **积分商城**：商品兑换、订单、收货地址
 - **平台协议**：用户协议、隐私政策等
 - **后台管理**：若依后台，含内容审核、分类、违禁词、商城运营
+- **智能体**：课程/社区 RAG 问答、学习数据查询、视频总结与字幕、PPT 生成、执行型 `/agent/act`
 
 ## 环境要求
 
@@ -66,6 +67,8 @@
    | `LEARNING_DB_USER` | 数据库账号 | `edu_dev_03` |
    | `LEARNING_DB_PASSWORD` | 数据库密码 | 见配置文件 |
    | `SERVER_PORT` | 服务端口 | `80` |
+
+   > **注意：默认数据库指向腾讯云生产库。** 本地开发前必须显式设置 `LEARNING_DB_HOST=127.0.0.1`（或本地 MySQL 地址），否则启动后的增删改会直接落到生产库。
 
 3. 构建并启动
 
@@ -119,11 +122,152 @@ ws://<host>/ws/forum?token=<api_token>
 
 | 文件 | 用途 |
 |---|---|
-| `deploy/docker-compose.yml` | MySQL / Redis / 后端编排 |
+| `deploy/docker-compose.yml` | MySQL / Redis / 后端 / 智能体编排 |
 | `deploy/start-local.ps1` | 本地 Docker 开发环境启动 |
 | `deploy/deploy.sh` | 服务器构建部署（含健康检查与回滚） |
 | `deploy/auto-deploy.sh` | 定时拉取并部署 |
 | `deploy/README-deploy.md` | 完整部署说明 |
+
+## 跨电脑开发交接
+
+> 换电脑、换人接手或 AI 接管时先读本节。完整上下文见与仓库同级的 `CLAUDE_PROJECT_HANDOFF.md`，硬性规则与历史故障库见同级 `AUTO_DEV_RULES.md`。
+
+### 1. 代码与文档位置
+
+| 内容 | 位置 |
+|---|---|
+| 代码仓库 | `edu-learning-platform/`（本目录） |
+| 自动开发规则 | 同级 `../AUTO_DEV_RULES.md` |
+| 跨电脑交接文档 | 同级 `../CLAUDE_PROJECT_HANDOFF.md` |
+| 数据库设计 | 同级 `../完整数据库设计_全模块_v3.md` |
+| 智能体接口契约 | `docs/智能体接口契约.md` |
+| 部署说明 | `deploy/README-deploy.md` |
+
+### 2. 环境要求
+
+- JDK 17
+- Maven 3.8+
+- MySQL 8.0（`utf8mb4`）
+- Redis（Docker 编排使用；本地单机启动不强制）
+- Node.js（仅小程序/前端工具链需要，后端不依赖）
+- Docker + Docker Compose（部署 p01 或腾讯云时需要）
+
+当前 Windows 开发机上部分工具不在 `PATH`，需要全路径调用：
+
+```powershell
+# Maven
+D:\apache-maven-3.9.11\bin\mvn.cmd
+# Git
+D:\Git\cmd\git.exe
+# SSH / SCP
+C:\Windows\System32\OpenSSH\ssh.exe
+C:\Windows\System32\OpenSSH\scp.exe
+```
+
+换电脑后按实际安装位置调整，不要假设 `mvn`、`git`、`ssh` 能直接执行。
+
+### 3. 本地启动（不要连生产库）
+
+```powershell
+# 1. 显式指向本地库，避免默认配置连到腾讯云生产库
+$env:LEARNING_DB_HOST = '127.0.0.1'
+$env:LEARNING_DB_USER = 'root'
+$env:LEARNING_DB_PASSWORD = '<本地密码>'
+$env:SERVER_PORT = '8080'
+
+# 2. 构建
+D:\apache-maven-3.9.11\bin\mvn.cmd -s deploy/maven-settings.xml -B package -pl ruoyi-admin -am -DskipTests
+
+# 3. 启动
+java -jar ruoyi-admin\target\ruoyi-admin.jar
+```
+
+访问 `http://localhost:8080/login`。本地库需要先建 `learning_platform` 并导入 `sql/` 或 `deploy/init/local-schema.sql`。
+
+> `application-druid.yml` 的默认数据库地址是腾讯云生产库。不设置 `LEARNING_DB_HOST` 就启动，读写会落到生产环境。
+
+### 4. 服务器与环境
+
+| 环境 | 访问地址 | 登录方式 | 代码/部署目录 | 说明 |
+|---|---|---|---|---|
+| 本地 | `http://localhost:8080` | `admin`（密码见本地初始化脚本） | 本仓库 | 开发自测，必须覆盖数据库地址 |
+| p01 测试服 | `http://192.168.100.3:1000` | `admin`（密码见部署环境） | `/mnt/A/p01` | 第 01 组测试服；`p01-backend` / `p01-mysql` / `p01-agent` / `p01-redis` |
+| 腾讯云生产 | `http://43.142.9.214:8080` | 管理员账号见密码管理器 | `/www/wwwroot/edu-smart-learning` | `edu-backend` / `edu-agent` / `edu-mysql` / `edu-redis`，定时部署 |
+
+服务器 SSH 端口、私钥路径、数据库密码、OSS/模型密钥都不写入仓库，统一放在本机 `deploy/.env`、服务器 `.env` 或密码管理器里。
+
+### 5. 首次接手步骤
+
+1. `git clone` 仓库，切换到 `category` 分支；
+2. 安装 JDK 17、Maven，配置 `deploy/maven-settings.xml` 需要的镜像；
+3. 准备本地 MySQL，建 `learning_platform`，导入 `sql/` 或 `deploy/init/local-schema.sql`；
+4. 按上一节设置 `LEARNING_DB_*` 环境变量，构建并启动；
+5. 打开 `/login`，用 `admin` 账号登录，确认 `/index`、`/system/main` 正常；
+6. 读 `../AUTO_DEV_RULES.md` 的“当前项目基线”和“历史故障复盘”，再开始改代码；
+7. 需要联调智能体时，确认 `agent-service` 已启动、`AGENT_BASE_URL` / `AGENT_INTERNAL_TOKEN` 已配置。
+
+### 6. 常用命令
+
+**本地构建**
+
+```powershell
+cd D:\实训\项目\edu-learning-platform
+D:\apache-maven-3.9.11\bin\mvn.cmd -s deploy/maven-settings.xml -B package -pl ruoyi-admin -am -DskipTests
+```
+
+产物：`ruoyi-admin/target/ruoyi-admin.jar`。
+
+**p01 部署**
+
+```powershell
+# 上传（先备份服务器旧包）
+C:\Windows\System32\OpenSSH\ssh.exe -i <p01私钥> -p 5422 hk@192.168.100.3 `
+  "cp /mnt/A/p01/build/ruoyi-admin.jar /mnt/A/p01/build/ruoyi-admin.jar.bak.$(date +%Y%m%d-%H%M%S)"
+
+C:\Windows\System32\OpenSSH\scp.exe -i <p01私钥> -P 5422 `
+  ruoyi-admin\target\ruoyi-admin.jar hk@192.168.100.3:/mnt/A/p01/build/ruoyi-admin.jar
+
+# 重建镜像并重启（compose 里 backend 只有 image，没有 build 段）
+C:\Windows\System32\OpenSSH\ssh.exe -i <p01私钥> -p 5422 hk@192.168.100.3 `
+  "cd /mnt/A/p01 && docker build -t p01-backend:latest build && docker compose -f p01-docker-compose.yml up -d backend"
+```
+
+**腾讯云部署**
+
+```bash
+# 本地推送到 category 后，服务器拉取并部署
+git push origin category
+ssh -p 22022 root@43.142.9.214 "bash /www/wwwroot/edu-smart-learning/deploy/deploy.sh"
+```
+
+`deploy/auto-deploy.sh` 在每天 0:00–8:50 每 10 分钟拉取 `category` 并部署；只改 `docs/`、`*.md` 时会跳过镜像重建。
+
+### 7. 当前状态（2026-12-01）
+
+- 当前开发分支：`category`；发布基线：`deploy`；`master` 为历史分支，不再直接提交。
+- p01：后台界面第一轮清理完成，登录页/首页/侧栏已去掉若依品牌；系统管理只保留用户、角色、通知公告、日志；`ruoyi.demoEnabled=false`，实例演示入口已关闭。
+- 腾讯云：后端 HEAD 为 `8cb2d06f`，后台仍是旧版 UI，未应用本轮后台清理与菜单 SQL。
+- 未闭环问题见 `../AUTO_DEV_RULES.md` 的“已知未闭环问题”表。
+
+### 8. 跨电脑注意事项
+
+- 不要用 `git add -A`；只提交明确修改的文件。
+- 默认只 commit，不自动 push；push 前由用户确认。
+- PowerShell 不支持 `<` 重定向，远端执行 SQL 要先 `scp` 再 `docker exec -i`。
+- MySQL 初始化脚本只在空数据卷时执行，已有库改表必须手工执行 SQL 并复核。
+- 构建成功不等于部署成功：要检查容器启动时间、jar 时间、页面实际内容。
+- p01 和腾讯云是两套环境，改完 p01 不代表生产已更新。
+- 服务器 `.env` 不完整会导致后端用空密码启动并反复重启，重建容器前先核对键是否齐全。
+
+### 9. 文档索引
+
+| 文档 | 用途 |
+|---|---|
+| `../AUTO_DEV_RULES.md` | 自动开发硬规则、质量门、历史故障复盘 |
+| `../CLAUDE_PROJECT_HANDOFF.md` | 跨电脑交接、环境、部署、已知问题 |
+| `../完整数据库设计_全模块_v3.md` | 数据库权威设计 |
+| `docs/智能体接口契约.md` | C 端/智能体接口契约 |
+| `deploy/README-deploy.md` | 腾讯云自动部署细节 |
 
 ## 分支约定
 
@@ -149,6 +293,8 @@ edu-learning-platform/
 ├── learning-user/         # 用户/学习记录/积分
 ├── learning-api/          # C 端 API 与 Token 鉴权
 ├── shopping/              # 积分商城
+├── agent-service/         # Python 智能体服务（RAG/ASR/PPT/act）
+├── docs/                  # 接口契约与项目文档
 ├── sql/                   # 各模块建表与初始化 SQL
 ├── deploy/                # Docker 与部署脚本
 └── pom.xml

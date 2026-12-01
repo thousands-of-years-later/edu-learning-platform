@@ -18,3 +18,9 @@ update sys_user set user_name = '管理员' where user_id = 1 and user_name = '�
 update sys_menu set order_num = 1 where menu_id = 2026;
 update sys_menu set order_num = 2 where menu_id = 2100;
 update sys_menu set order_num = 9 where menu_id = 1;
+
+-- 系统管理只保留日常运营需要的：用户、角色、通知公告、日志
+-- 隐藏：菜单管理、部门管理、岗位管理、字典管理、参数设置
+update sys_menu set visible = '1' where menu_id in (102, 103, 104, 105, 106);
+update sys_menu set order_num = 3 where menu_id = 107;
+update sys_menu set order_num = 4 where menu_id = 108;

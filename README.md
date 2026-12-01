@@ -246,7 +246,7 @@ ssh -p 22022 root@43.142.9.214 "bash /www/wwwroot/edu-smart-learning/deploy/depl
 
 - 当前开发分支：`category`；发布基线：`deploy`；`master` 为历史分支，不再直接提交。
 - p01：后台界面第一轮清理完成，登录页/首页/侧栏已去掉若依品牌；系统管理只保留用户、角色、通知公告、日志；`ruoyi.demoEnabled=false`，实例演示入口已关闭。
-- 腾讯云：后端 HEAD 为 `8cb2d06f`，后台仍是旧版 UI，未应用本轮后台清理与菜单 SQL。
+- 腾讯云：后端已同步到 `42154688`，后台 UI 与菜单 SQL 已生效，`edu-backend` healthy。
 - 未闭环问题见 `../AUTO_DEV_RULES.md` 的“已知未闭环问题”表。
 
 ### 8. 跨电脑注意事项

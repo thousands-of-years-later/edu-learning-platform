@@ -85,6 +85,9 @@ public class Course extends BaseEntity
     /** 商城关键字（展示字段，非本表列） */
     private String keyword;
 
+    /** 后台课程类型筛选：FREE 免费 / PAID 收费（非本表列） */
+    private String priceType;
+
     /** 封面图片地址 */
     private String coverUrl;
 
@@ -271,6 +274,16 @@ public class Course extends BaseEntity
     public void setKeyword(String keyword)
     {
         this.keyword = keyword;
+    }
+
+    public String getPriceType()
+    {
+        return priceType;
+    }
+
+    public void setPriceType(String priceType)
+    {
+        this.priceType = priceType;
     }
 
     @Size(min = 0, max = 500, message = "封面图片地址长度不能超过500个字符")

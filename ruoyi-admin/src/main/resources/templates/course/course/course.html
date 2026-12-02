@@ -6,8 +6,16 @@
 <body class="gray-bg">
 	<div class="container-div">
 		<div class="row">
+			<div class="col-sm-12" style="padding: 10px 15px 0;">
+				<ul class="nav nav-tabs course-price-tabs">
+					<li class="active" data-price-type=""><a href="javascript:void(0)">全部课程</a></li>
+					<li data-price-type="FREE"><a href="javascript:void(0)">免费课程</a></li>
+					<li data-price-type="PAID"><a href="javascript:void(0)">收费课程</a></li>
+				</ul>
+			</div>
 			<div class="col-sm-12 search-collapse">
 				<form id="course-form">
+					<input type="hidden" name="priceType" id="priceType" value=""/>
 					<div class="select-list">
 						<ul>
 							<li>
@@ -85,6 +93,12 @@
 		}
 
 		$(function() {
+		    $('.course-price-tabs a').on('click', function () {
+		        $('.course-price-tabs li').removeClass('active');
+		        $(this).parent().addClass('active');
+		        $('#priceType').val($(this).parent().data('price-type') || '');
+		        $.table.search();
+		    });
 		    var options = {
 		        url: prefix + "/list",
 		        createUrl: prefix + "/add",

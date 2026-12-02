@@ -72,6 +72,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="keyword != null and keyword != ''">
 				AND c.course_name like concat('%', #{keyword}, '%')
 			</if>
+			<if test="priceType == 'FREE'">
+				AND (c.price IS NULL OR c.price &lt;= 0)
+			</if>
+			<if test="priceType == 'PAID'">
+				AND c.price &gt; 0
+			</if>
 		</where>
 		<!--
 		  列表排序（App 接口传 sortBy）：只走白名单 <choose>，绝不 ${} 拼接。

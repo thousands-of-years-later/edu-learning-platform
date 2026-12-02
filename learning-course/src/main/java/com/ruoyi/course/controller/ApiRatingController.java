@@ -94,6 +94,24 @@ public class ApiRatingController extends BaseController
         return toResult(courseRatingService.getRatingInfo(ShiroUtils.getUserId(), courseId));
     }
 
+    /**
+     * 删除自己的评价：星级和文字一起删除，删除后可以重新评分。
+     */
+    @PostMapping("/remove")
+    public AjaxResult remove(Long courseId)
+    {
+        return toResult(courseRatingService.deleteRatingByCourseAndUser(ShiroUtils.getUserId(), courseId));
+    }
+
+    /**
+     * 删除自己的评价（JSON 请求体）
+     */
+    @PostMapping(value = "/remove", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AjaxResult removeJson(@RequestBody Map<String, String> body)
+    {
+        return remove(Convert.toLong(body.get("courseId")));
+    }
+
     /** 统一把服务层的 {myScore, avgScore, ratingCount} 塞进 AjaxResult（成功码 0） */
     private AjaxResult toResult(Map<String, Object> result)
     {

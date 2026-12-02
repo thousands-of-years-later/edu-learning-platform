@@ -125,6 +125,29 @@ public class ApiV1RatingController extends BaseController
         return toResult(courseRatingService.getRatingInfo(ApiContext.getUserId(), courseId));
     }
 
+    /**
+     * 删除自己的评价：星级和文字一起删除，删除后可以重新评分。
+     *
+     * @param courseId 课程ID
+     * @return {myScore: null, avgScore, ratingCount}
+     */
+    @PostMapping("/remove")
+    public AjaxResult remove(Long courseId)
+    {
+        return toResult(courseRatingService.deleteRatingByCourseAndUser(ApiContext.getUserId(), courseId));
+    }
+
+    /**
+     * 删除自己的评价（JSON 请求体）
+     *
+     * @param body 字段同表单：courseId
+     */
+    @PostMapping(value = "/remove", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AjaxResult removeJson(@RequestBody Map<String, String> body)
+    {
+        return remove(Convert.toLong(body.get("courseId")));
+    }
+
     /** 统一把服务层的 {myScore, avgScore, ratingCount} 塞进 AjaxResult（成功码 0） */
     private AjaxResult toResult(Map<String, Object> result)
     {

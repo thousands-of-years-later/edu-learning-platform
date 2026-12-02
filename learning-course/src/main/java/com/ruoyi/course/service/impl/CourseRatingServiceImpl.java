@@ -276,4 +276,38 @@ public class CourseRatingServiceImpl implements ICourseRatingService
         courseRatingMapper.updateCourseRatingStats(rating.getCourseId(), -1, -rating.getScore());
         return 1;
     }
+
+    @Override
+    @Transactional
+    public Map<String, Object> deleteRatingByCourseAndUser(Long userId, Long courseId)
+    {
+        if (userId == null)
+        {
+            throw new ServiceException("请先登录");
+        }
+        if (courseId == null)
+        {
+            throw new ServiceException("课程ID不能为空");
+        }
+        if (courseRatingMapper.existsCourse(courseId) == 0)
+        {
+            throw new ServiceException("课程不存在或已被删除");
+        }
+
+        // 锁住自己的评分行；删除和统计修正必须在同一事务里
+        CourseRating old = courseRatingMapper.selectRatingForUpdate(courseId, userId);
+        if (old == null)
+        {
+            throw new ServiceException("您还未评价");
+        }
+        if (courseRatingMapper.deleteRatingByCourseAndUser(courseId, userId) == 0)
+        {
+            throw new ServiceException("评价已被删除");
+        }
+        if (courseRatingMapper.updateCourseRatingStats(courseId, -1, -old.getScore()) == 0)
+        {
+            throw new ServiceException("课程不存在或已被删除");
+        }
+        return buildResult(null, courseRatingMapper.selectCourseStats(courseId));
+    }
 }

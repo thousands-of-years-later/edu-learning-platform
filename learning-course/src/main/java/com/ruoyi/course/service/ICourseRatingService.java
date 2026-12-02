@@ -72,4 +72,13 @@ public interface ICourseRatingService
      * @param ratingId 评分ID
      */
     public int deleteRatingById(Long ratingId);
+
+    /**
+     * 用户删除自己的评价：星级和文字一起删除，并同步修正课程评分统计。
+     *
+     * @param userId   当前用户ID
+     * @param courseId 课程ID
+     * @return {myScore: null, avgScore, ratingCount}
+     */
+    public Map<String, Object> deleteRatingByCourseAndUser(Long userId, Long courseId);
 }

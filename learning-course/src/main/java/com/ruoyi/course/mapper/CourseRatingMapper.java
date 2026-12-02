@@ -83,4 +83,7 @@ public interface CourseRatingMapper
 
     /** 后台删除：物理删除一条评分（评分表没有 del_flag） */
     public int deleteRatingById(@Param("ratingId") Long ratingId);
+
+    /** 用户删除自己的评价：按 course_id + user_id 物理删除整行（星级和文字一起删） */
+    public int deleteRatingByCourseAndUser(@Param("courseId") Long courseId, @Param("userId") Long userId);
 }

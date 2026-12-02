@@ -116,9 +116,9 @@
 	</div>
 	<th:block th:include="include :: footer" />
 	<script th:inline="javascript">
-		/* 删除评价：课程的评分人数与平均分会同步变化 */
+		/* 删除评价：星级和文字是同一条记录，删除后评分人数与平均分同步变化 */
 		function removeRating(ratingId) {
-			if (!confirm("确定删除这条评价吗？删除后课程的评分人数和平均分会同步变化。")) {
+			if (!confirm("确定删除这条评价吗？星级、文字评价、评分人数和平均分都会一起变化。")) {
 				return;
 			}
 			$.post(ctx + "course/rating/remove", { ratingId: ratingId }, function (rsp) {

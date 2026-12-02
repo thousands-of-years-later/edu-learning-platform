@@ -125,4 +125,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<delete id="deleteRatingById">
 		delete from learning_course_rating where rating_id = #{ratingId}
 	</delete>
+
+	<!-- 用户删除自己的评价：星级 score 与文字 content 在同一行，整行删除 -->
+	<delete id="deleteRatingByCourseAndUser">
+		delete from learning_course_rating
+		 where course_id = #{courseId}
+		   and user_id = #{userId}
+	</delete>
 </mapper>

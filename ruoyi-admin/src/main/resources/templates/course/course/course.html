@@ -120,6 +120,26 @@
 		            title: '类别'
 		        },
 		        {
+		            field: 'authorName',
+		            title: '作者'
+		        },
+		        {
+		            field: 'price',
+		            title: '售价',
+		            formatter: function(value) {
+		                return value == null ? '0.00' : Number(value).toFixed(2);
+		            }
+		        },
+		        {
+		            field: 'auditStatus',
+		            title: '审核',
+		            formatter: function(value) {
+		                if (value === 'PENDING') return '待审核';
+		                if (value === 'REJECTED') return '已驳回';
+		                return '已通过';
+		            }
+		        },
+		        {
 		            field: 'intro',
 		            title: '简介'
 		        },

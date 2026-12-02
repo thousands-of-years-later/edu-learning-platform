@@ -14,9 +14,11 @@ import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.course.domain.Course;
 import com.ruoyi.course.domain.CourseChapter;
 import com.ruoyi.course.domain.CourseDetail;
+import com.ruoyi.course.domain.CourseEnrollment;
 import com.ruoyi.course.domain.CourseRating;
 import com.ruoyi.course.domain.CourseVideo;
 import com.ruoyi.course.mapper.CourseChapterMapper;
+import com.ruoyi.course.mapper.CourseEnrollmentMapper;
 import com.ruoyi.course.mapper.CourseMapper;
 import com.ruoyi.course.mapper.CourseRatingMapper;
 import com.ruoyi.course.mapper.CourseVideoMapper;
@@ -42,6 +44,9 @@ public class CourseServiceImpl implements ICourseService
     @Autowired
     private CourseRatingMapper courseRatingMapper;
 
+    @Autowired
+    private CourseEnrollmentMapper courseEnrollmentMapper;
+
     @Override
     public List<Course> selectCourseList(Course course)
     {
@@ -54,6 +59,7 @@ public class CourseServiceImpl implements ICourseService
             long ratingCount = row.getRatingCount() == null ? 0L : row.getRatingCount().longValue();
             long ratingScore = row.getRatingScore() == null ? 0L : row.getRatingScore().longValue();
             row.setAvgScore(CourseRating.avgScore(ratingCount, ratingScore));
+            row.setIsFree(row.getPrice() == null || row.getPrice().signum() <= 0 ? 1 : 0);
         }
         return list;
     }
@@ -93,6 +99,7 @@ public class CourseServiceImpl implements ICourseService
         long ratingCount = course.getRatingCount() == null ? 0L : course.getRatingCount().longValue();
         long ratingScore = course.getRatingScore() == null ? 0L : course.getRatingScore().longValue();
         course.setAvgScore(CourseRating.avgScore(ratingCount, ratingScore));
+        course.setIsFree(course.getPrice() == null || course.getPrice().signum() <= 0 ? 1 : 0);
 
         CourseChapter chapterQuery = new CourseChapter();
         chapterQuery.setCourseId(courseId);
@@ -133,6 +140,133 @@ public class CourseServiceImpl implements ICourseService
     }
 
     @Override
+    public CourseDetail selectCourseDetail(Long courseId, Long viewerId)
+    {
+        CourseDetail detail = selectCourseDetail(courseId);
+        if (detail == null)
+        {
+            return null;
+        }
+        Course course = detail.getCourse();
+        boolean free = course.getPrice() == null || course.getPrice().signum() <= 0;
+        boolean owner = viewerId != null && (viewerId.longValue() == 1L
+                || (course.getAuthorId() != null && course.getAuthorId().equals(viewerId)));
+        boolean enrolled = viewerId != null && isEnrolled(viewerId, courseId);
+        boolean locked = !free && !enrolled && !owner;
+
+        course.setIsFree(free ? 1 : 0);
+        course.setIsJoined(enrolled);
+        course.setVideoLocked(locked);
+
+        if (locked)
+        {
+            for (CourseChapter chapter : detail.getChapters())
+            {
+                for (CourseVideo video : chapter.getVideos())
+                {
+                    video.setVideoUrl(null);
+                }
+            }
+            for (CourseVideo video : detail.getVideos())
+            {
+                video.setVideoUrl(null);
+            }
+        }
+        return detail;
+    }
+
+    @Override
+    public boolean isEnrolled(Long userId, Long courseId)
+    {
+        return userId != null && courseId != null
+                && courseEnrollmentMapper.selectByUserAndCourse(userId, courseId) != null;
+    }
+
+    @Override
+    @Transactional
+    public void joinFreeCourse(Long userId, Long courseId)
+    {
+        if (userId == null)
+        {
+            throw new ServiceException("请先登录");
+        }
+        Course course = courseMapper.selectCourseById(courseId);
+        if (course == null || !UserConstants.NORMAL.equals(course.getStatus())
+                || !Course.AUDIT_APPROVED.equals(course.getAuditStatus()))
+        {
+            throw new ServiceException("课程不存在或未上架");
+        }
+        if (course.getPrice() != null && course.getPrice().signum() > 0)
+        {
+            throw new ServiceException("该课程需要购买");
+        }
+        if (course.getAuthorId() != null && course.getAuthorId().equals(userId))
+        {
+            throw new ServiceException("不能加入自己创建的课程");
+        }
+        CourseEnrollment enrollment = new CourseEnrollment();
+        enrollment.setUserId(userId);
+        enrollment.setCourseId(courseId);
+        enrollment.setSource(CourseEnrollment.SOURCE_FREE);
+        courseEnrollmentMapper.insertEnrollment(enrollment);
+    }
+
+    @Override
+    public List<Course> selectMyCourses(Long userId)
+    {
+        if (userId == null)
+        {
+            return new ArrayList<>();
+        }
+        List<Long> courseIds = courseEnrollmentMapper.selectCourseIdsByUser(userId);
+        if (courseIds == null || courseIds.isEmpty())
+        {
+            return new ArrayList<>();
+        }
+        List<Course> list = courseMapper.selectCourseListByIds(courseIds);
+        for (Course row : list)
+        {
+            long ratingCount = row.getRatingCount() == null ? 0L : row.getRatingCount().longValue();
+            long ratingScore = row.getRatingScore() == null ? 0L : row.getRatingScore().longValue();
+            row.setAvgScore(CourseRating.avgScore(ratingCount, ratingScore));
+            row.setIsFree(row.getPrice() == null || row.getPrice().signum() <= 0 ? 1 : 0);
+        }
+        return list;
+    }
+
+    @Override
+    public boolean isCourseAuthor(Long courseId, Long userId)
+    {
+        if (courseId == null || userId == null)
+        {
+            return false;
+        }
+        Course course = courseMapper.selectCourseById(courseId);
+        return course != null && course.getAuthorId() != null && course.getAuthorId().equals(userId);
+    }
+
+    @Override
+    public boolean hasPaidOrder(Long courseId)
+    {
+        return courseId != null && courseMapper.countPaidOrderByCourseId(courseId) > 0;
+    }
+
+    @Override
+    public void markPending(Long courseId)
+    {
+        Course course = courseMapper.selectCourseById(courseId);
+        if (course == null)
+        {
+            return;
+        }
+        course.setAuditStatus(Course.AUDIT_PENDING);
+        course.setAuditRemark(null);
+        course.setAuditBy(null);
+        course.setAuditTime(null);
+        courseMapper.updateCourse(course);
+    }
+
+    @Override
     public boolean checkCourseNameUnique(Course course)
     {
         // 重名校验发生在 insert/update 之前，这里必须先归一化名称，
@@ -151,6 +285,22 @@ public class CourseServiceImpl implements ICourseService
     public int insertCourse(Course course)
     {
         course.setCourseName(trimCourseName(course.getCourseName()));
+        if (course.getPrice() == null)
+        {
+            course.setPrice(java.math.BigDecimal.ZERO);
+        }
+        if (course.getPrice().signum() < 0)
+        {
+            throw new ServiceException("课程售价不能为负数");
+        }
+        if (course.getPrice().scale() > 2)
+        {
+            course.setPrice(course.getPrice().setScale(2, java.math.RoundingMode.HALF_UP));
+        }
+        if (StringUtils.isEmpty(course.getAuditStatus()))
+        {
+            course.setAuditStatus(Course.AUDIT_PENDING);
+        }
         return courseMapper.insertCourse(course);
     }
 
@@ -162,6 +312,14 @@ public class CourseServiceImpl implements ICourseService
         if (StringUtils.isNull(old))
         {
             throw new ServiceException("课程不存在或已被删除");
+        }
+        if (course.getPrice() != null && course.getPrice().signum() < 0)
+        {
+            throw new ServiceException("课程售价不能为负数");
+        }
+        if (course.getPrice() != null && course.getPrice().scale() > 2)
+        {
+            course.setPrice(course.getPrice().setScale(2, java.math.RoundingMode.HALF_UP));
         }
         return courseMapper.updateCourse(course);
     }
@@ -192,6 +350,10 @@ public class CourseServiceImpl implements ICourseService
             if (StringUtils.isNull(course))
             {
                 throw new ServiceException(String.format("课程ID[%s]不存在或已被删除", courseId));
+            }
+            if (hasPaidOrder(courseId))
+            {
+                throw new ServiceException("课程已有人购买，不能删除，请使用下架");
             }
         }
         // 1、软删课程并清零计数（点赞/收藏/评论 + 评分两列，同一句 SQL）

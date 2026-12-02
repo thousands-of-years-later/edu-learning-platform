@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('收益流水')" />
+</head>
+<body class="gray-bg">
+	<div class="container-div">
+		<div class="row">
+			<div class="col-sm-12 search-collapse">
+				<form id="user-flow-form">
+					<div class="select-list">
+						<ul>
+							<li>用户昵称：<input type="text" name="userName"/></li>
+							<li>订单ID：<input type="text" name="orderId"/></li>
+							<li>类型：<select name="bizType">
+								<option value="">所有</option>
+								<option value="COURSE_PURCHASE">购买支出</option>
+								<option value="COURSE_INCOME">课程收入</option>
+							</select></li>
+							<li>课程ID：<input type="text" name="courseId"/></li>
+							<li>
+								<a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;搜索</a>
+								<a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i class="fa fa-refresh"></i>&nbsp;重置</a>
+							</li>
+						</ul>
+					</div>
+				</form>
+			</div>
+			<div class="col-sm-12 select-table table-striped">
+				<table id="bootstrap-table"></table>
+			</div>
+		</div>
+	</div>
+	<th:block th:include="include :: footer" />
+	<script th:inline="javascript">
+		var prefix = ctx + "mall/flow";
+		$(function() {
+			var options = {
+				url: prefix + "/list",
+				sortName: "flowId",
+				sortOrder: "desc",
+				modalName: "流水",
+				uniqueId: "flowId",
+				columns: [
+					{ field: 'flowNo', title: '流水号' },
+					{ field: 'userName', title: '用户' },
+					{ field: 'orderId', title: '订单ID' },
+					{ field: 'bizType', title: '类型', formatter: function(v) {
+						return v === 'COURSE_INCOME' ? '课程收入' : (v === 'COURSE_PURCHASE' ? '购买支出' : v);
+					}},
+					{ field: 'direction', title: '方向', formatter: function(v) { return v === 'IN' ? '收入' : '支出'; } },
+					{ field: 'amount', title: '金额', formatter: function(v) { return v == null ? '0.00' : Number(v).toFixed(2); } },
+					{ field: 'balanceAfter', title: '余额后' },
+					{ field: 'courseName', title: '课程' },
+					{ field: 'createTime', title: '时间', sortable: true }
+				]
+			};
+			$.table.init(options);
+		});
+	</script>
+</body>
+</html>

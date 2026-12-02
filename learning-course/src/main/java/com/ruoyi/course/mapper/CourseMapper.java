@@ -91,4 +91,10 @@ public interface CourseMapper
      * @return 课程数量
      */
     public int countCourseByCategoryId(Long categoryId);
+
+    /** 按课程ID批量查可见课程（我的课程） */
+    public java.util.List<Course> selectCourseListByIds(@org.apache.ibatis.annotations.Param("courseIds") java.util.List<Long> courseIds);
+
+    /** 课程是否已有已支付课程订单 */
+    public int countPaidOrderByCourseId(Long courseId);
 }

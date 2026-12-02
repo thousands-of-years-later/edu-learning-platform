@@ -50,6 +50,20 @@ public class CourseVideoController extends BaseController
     @Autowired
     private ICourseChapterService courseChapterService;
 
+    @Autowired
+    private com.ruoyi.course.service.ICourseService courseService;
+
+    private boolean canWriteCourse(Long courseId)
+    {
+        return ShiroUtils.isAdmin() || courseService.isCourseAuthor(courseId, ShiroUtils.getUserId());
+    }
+
+    private boolean canWriteVideo(Long videoId)
+    {
+        CourseVideo video = courseVideoService.selectVideoById(videoId);
+        return video != null && canWriteCourse(video.getCourseId());
+    }
+
     /**
      * 视频归属于某个课程，courseId 缺失时直接回到课程列表，
      * 否则查询条件为空会把全库视频都列出来。
@@ -76,6 +90,10 @@ public class CourseVideoController extends BaseController
                       @RequestParam(value = "chapterId", required = false) Long chapterId,
                       ModelMap mmap)
     {
+        if (!canWriteCourse(courseId))
+        {
+            return "redirect:/course/course";
+        }
         mmap.put("courseId", courseId);
         mmap.put("chapters", selectChapters(courseId));
         // 从课程目录的某个章节点「新增小节」时带上 chapterId，页面会默认选中该章节
@@ -88,6 +106,10 @@ public class CourseVideoController extends BaseController
     public String edit(@PathVariable("videoId") Long videoId, ModelMap mmap)
     {
         CourseVideo video = courseVideoService.selectVideoById(videoId);
+        if (video == null || !canWriteCourse(video.getCourseId()))
+        {
+            return "redirect:/course/course";
+        }
         mmap.put("video", video);
         mmap.put("chapters", StringUtils.isNull(video) ? null : selectChapters(video.getCourseId()));
         return prefix + "/edit";
@@ -111,9 +133,16 @@ public class CourseVideoController extends BaseController
     @ResponseBody
     public AjaxResult remove(String ids)
     {
-        if (!ShiroUtils.isAdmin())
+        Long[] videoIds = com.ruoyi.common.core.text.Convert.toLongArray(ids);
+        if (videoIds != null)
         {
-            return error(ADMIN_ONLY_MSG);
+            for (Long videoId : videoIds)
+            {
+                if (!canWriteVideo(videoId))
+                {
+                    return error("无权操作该课程视频");
+                }
+            }
         }
         return toAjax(courseVideoService.deleteVideoByIds(ids));
     }
@@ -124,9 +153,9 @@ public class CourseVideoController extends BaseController
     @ResponseBody
     public AjaxResult addSave(@Validated CourseVideo video)
     {
-        if (!ShiroUtils.isAdmin())
+        if (!canWriteCourse(video.getCourseId()))
         {
-            return error(ADMIN_ONLY_MSG);
+            return error("无权操作该课程");
         }
         video.setCreateBy(getLoginName());
         // 保存时一律按实际视频重算：运营手填的时长（例如 6 分钟填成 10 分钟）不能进库
@@ -135,7 +164,12 @@ public class CourseVideoController extends BaseController
         {
             video.setDuration(detected);
         }
-        return toAjax(courseVideoService.insertVideo(video));
+        int rows = courseVideoService.insertVideo(video);
+        if (rows > 0 && !ShiroUtils.isAdmin())
+        {
+            courseService.markPending(video.getCourseId());
+        }
+        return toAjax(rows);
     }
 
     @RequiresPermissions("course:course:edit")
@@ -144,9 +178,9 @@ public class CourseVideoController extends BaseController
     @ResponseBody
     public AjaxResult editSave(@Validated CourseVideo video)
     {
-        if (!ShiroUtils.isAdmin())
+        if (!canWriteVideo(video.getVideoId()))
         {
-            return error(ADMIN_ONLY_MSG);
+            return error("无权操作该课程视频");
         }
         video.setUpdateBy(getLoginName());
         // 编辑时重新探测一次：修复历史手工填写错误（例如 6 分钟视频写成 10 分钟）
@@ -155,7 +189,13 @@ public class CourseVideoController extends BaseController
         {
             video.setDuration(detected);
         }
-        return toAjax(courseVideoService.updateVideo(video));
+        CourseVideo old = courseVideoService.selectVideoById(video.getVideoId());
+        int rows = courseVideoService.updateVideo(video);
+        if (rows > 0 && old != null && !ShiroUtils.isAdmin())
+        {
+            courseService.markPending(old.getCourseId());
+        }
+        return toAjax(rows);
     }
 
     /**

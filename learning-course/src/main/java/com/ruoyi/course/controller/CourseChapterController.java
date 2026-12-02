@@ -20,6 +20,7 @@ import com.ruoyi.common.utils.ShiroUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.course.domain.CourseChapter;
 import com.ruoyi.course.service.ICourseChapterService;
+import com.ruoyi.course.service.ICourseService;
 
 /**
  * 课程章节 控制器
@@ -41,6 +42,20 @@ public class CourseChapterController extends BaseController
 
     @Autowired
     private ICourseChapterService courseChapterService;
+
+    @Autowired
+    private ICourseService courseService;
+
+    private boolean canWriteCourse(Long courseId)
+    {
+        return ShiroUtils.isAdmin() || courseService.isCourseAuthor(courseId, ShiroUtils.getUserId());
+    }
+
+    private boolean canWriteChapter(Long chapterId)
+    {
+        CourseChapter chapter = courseChapterService.selectChapterById(chapterId);
+        return chapter != null && canWriteCourse(chapter.getCourseId());
+    }
 
     /**
      * 章节归属于某个课程，courseId 缺失时直接回到课程列表，
@@ -66,6 +81,10 @@ public class CourseChapterController extends BaseController
     @GetMapping("/add/{courseId}")
     public String add(@PathVariable("courseId") Long courseId, ModelMap mmap)
     {
+        if (!canWriteCourse(courseId))
+        {
+            return "redirect:/course/course";
+        }
         mmap.put("courseId", courseId);
         return prefix + "/add";
     }
@@ -74,7 +93,12 @@ public class CourseChapterController extends BaseController
     @GetMapping("/edit/{chapterId}")
     public String edit(@PathVariable("chapterId") Long chapterId, ModelMap mmap)
     {
-        mmap.put("chapter", courseChapterService.selectChapterById(chapterId));
+        CourseChapter chapter = courseChapterService.selectChapterById(chapterId);
+        if (chapter == null || !canWriteCourse(chapter.getCourseId()))
+        {
+            return "redirect:/course/course";
+        }
+        mmap.put("chapter", chapter);
         return prefix + "/edit";
     }
 
@@ -96,9 +120,16 @@ public class CourseChapterController extends BaseController
     @ResponseBody
     public AjaxResult remove(String ids)
     {
-        if (!ShiroUtils.isAdmin())
+        Long[] chapterIds = com.ruoyi.common.core.text.Convert.toLongArray(ids);
+        if (chapterIds != null)
         {
-            return error(ADMIN_ONLY_MSG);
+            for (Long chapterId : chapterIds)
+            {
+                if (!canWriteChapter(chapterId))
+                {
+                    return error("无权操作该课程章节");
+                }
+            }
         }
         return toAjax(courseChapterService.deleteChapterByIds(ids));
     }
@@ -109,12 +140,17 @@ public class CourseChapterController extends BaseController
     @ResponseBody
     public AjaxResult addSave(@Validated CourseChapter chapter)
     {
-        if (!ShiroUtils.isAdmin())
+        if (!canWriteCourse(chapter.getCourseId()))
         {
-            return error(ADMIN_ONLY_MSG);
+            return error("无权操作该课程");
         }
         chapter.setCreateBy(getLoginName());
-        return toAjax(courseChapterService.insertChapter(chapter));
+        int rows = courseChapterService.insertChapter(chapter);
+        if (rows > 0 && !ShiroUtils.isAdmin())
+        {
+            courseService.markPending(chapter.getCourseId());
+        }
+        return toAjax(rows);
     }
 
     @RequiresPermissions("course:course:edit")
@@ -123,11 +159,17 @@ public class CourseChapterController extends BaseController
     @ResponseBody
     public AjaxResult editSave(@Validated CourseChapter chapter)
     {
-        if (!ShiroUtils.isAdmin())
+        if (!canWriteChapter(chapter.getChapterId()))
         {
-            return error(ADMIN_ONLY_MSG);
+            return error("无权操作该课程章节");
         }
         chapter.setUpdateBy(getLoginName());
-        return toAjax(courseChapterService.updateChapter(chapter));
+        CourseChapter old = courseChapterService.selectChapterById(chapter.getChapterId());
+        int rows = courseChapterService.updateChapter(chapter);
+        if (rows > 0 && old != null && !ShiroUtils.isAdmin())
+        {
+            courseService.markPending(old.getCourseId());
+        }
+        return toAjax(rows);
     }
 }

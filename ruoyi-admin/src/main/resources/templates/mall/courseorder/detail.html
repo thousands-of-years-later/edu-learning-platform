@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('课程订单详情')" />
+</head>
+<body class="white-bg">
+	<div class="wrapper wrapper-content animated fadeInRight ibox-content" th:if="${order != null}">
+		<table class="table table-bordered">
+			<tr><th class="col-sm-3">订单号</th><td th:text="${order.orderNo}"></td></tr>
+			<tr><th>状态</th><td th:text="${order.orderStatusText}"></td></tr>
+			<tr><th>买家</th><td th:text="${order.userName}"></td></tr>
+			<tr><th>卖家</th><td th:text="${order.sellerName}"></td></tr>
+			<tr><th>课程</th><td th:text="${order.productName}"></td></tr>
+			<tr><th>金额</th><td th:text="${order.payAmount}"></td></tr>
+			<tr><th>付款方式</th><td th:text="${order.paymentMethod}"></td></tr>
+			<tr><th>下单时间</th><td th:text="${order.createTime}"></td></tr>
+			<tr><th>支付时间</th><td th:text="${order.payTime}"></td></tr>
+		</table>
+	</div>
+	<div th:if="${order == null}" class="text-center text-muted">订单不存在</div>
+	<th:block th:include="include :: footer" />
+</body>
+</html>

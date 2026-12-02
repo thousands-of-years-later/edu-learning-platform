@@ -48,6 +48,22 @@ public class CourseController extends BaseController
     @Autowired
     private ICategoryService categoryService;
 
+    private boolean isAdmin()
+    {
+        return ShiroUtils.isAdmin();
+    }
+
+    /** 管理员或课程作者可写 */
+    private boolean canWrite(Course course)
+    {
+        if (isAdmin())
+        {
+            return true;
+        }
+        return course != null && course.getAuthorId() != null
+                && course.getAuthorId().equals(ShiroUtils.getUserId());
+    }
+
     @RequiresPermissions("course:course:view")
     @GetMapping()
     public String course(ModelMap mmap)
@@ -69,7 +85,12 @@ public class CourseController extends BaseController
     @GetMapping("/edit/{courseId}")
     public String edit(@PathVariable("courseId") Long courseId, ModelMap mmap)
     {
-        mmap.put("course", courseService.selectCourseById(courseId));
+        Course course = courseService.selectCourseById(courseId);
+        if (!canWrite(course))
+        {
+            return "redirect:/course/course";
+        }
+        mmap.put("course", course);
         mmap.put("categories", selectCourseCategories());
         return prefix + "/edit";
     }
@@ -81,6 +102,11 @@ public class CourseController extends BaseController
     @ResponseBody
     public TableDataInfo list(Course course)
     {
+        // 普通用户只能看自己的课程；管理员看全部
+        if (!isAdmin())
+        {
+            course.setAuthorId(ShiroUtils.getUserId());
+        }
         startPage();
         List<Course> list = courseService.selectCourseList(course);
         return getDataTable(list);
@@ -103,9 +129,21 @@ public class CourseController extends BaseController
     @ResponseBody
     public AjaxResult remove(String ids)
     {
-        if (!ShiroUtils.isAdmin())
+        if (!isAdmin())
         {
-            return error(ADMIN_ONLY_MSG);
+            Long[] courseIds = com.ruoyi.common.core.text.Convert.toLongArray(ids);
+            if (courseIds == null)
+            {
+                return error("未选择要删除的课程");
+            }
+            for (Long courseId : courseIds)
+            {
+                Course course = courseService.selectCourseById(courseId);
+                if (!canWrite(course))
+                {
+                    return error("无权删除该课程");
+                }
+            }
         }
         return toAjax(courseService.deleteCourseByIds(ids));
     }
@@ -116,14 +154,15 @@ public class CourseController extends BaseController
     @ResponseBody
     public AjaxResult addSave(@Validated Course course)
     {
-        if (!ShiroUtils.isAdmin())
-        {
-            return error(ADMIN_ONLY_MSG);
-        }
         if (!courseService.checkCourseNameUnique(course))
         {
             return error("新增课程'" + course.getCourseName() + "'失败，课程名称已存在");
         }
+        course.setAuthorId(ShiroUtils.getUserId());
+        course.setAuditStatus(Course.AUDIT_PENDING);
+        course.setAuditRemark(null);
+        course.setAuditBy(null);
+        course.setAuditTime(null);
         course.setCreateBy(getLoginName());
         return toAjax(courseService.insertCourse(course));
     }
@@ -134,13 +173,22 @@ public class CourseController extends BaseController
     @ResponseBody
     public AjaxResult editSave(@Validated Course course)
     {
-        if (!ShiroUtils.isAdmin())
+        Course old = courseService.selectCourseById(course.getCourseId());
+        if (!canWrite(old))
         {
-            return error(ADMIN_ONLY_MSG);
+            return error("无权修改该课程");
         }
         if (!courseService.checkCourseNameUnique(course))
         {
             return error("修改课程'" + course.getCourseName() + "'失败，课程名称已存在");
+        }
+        // 普通用户修改后需要重新审核；管理员直接生效
+        if (!isAdmin())
+        {
+            course.setAuditStatus(Course.AUDIT_PENDING);
+            course.setAuditRemark(null);
+            course.setAuditBy(null);
+            course.setAuditTime(null);
         }
         course.setUpdateBy(getLoginName());
         return toAjax(courseService.updateCourse(course));

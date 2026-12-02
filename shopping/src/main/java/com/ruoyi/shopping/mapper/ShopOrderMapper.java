@@ -50,4 +50,25 @@ public interface ShopOrderMapper
     public int completeOrder(@Param("orderId") Long orderId);
 
     public int cancelOrder(@Param("orderId") Long orderId);
+
+    /** 课程订单：创建 */
+    public int insertCourseOrder(ShopOrder order);
+
+    /** 课程订单：用户列表 */
+    public List<ShopOrder> selectCourseOrdersByUser(@Param("userId") Long userId);
+
+    /** 课程订单：用户详情 */
+    public ShopOrder selectCourseOrderByUserAndId(@Param("userId") Long userId, @Param("orderId") Long orderId);
+
+    /** 课程订单：后台详情 */
+    public ShopOrder selectCourseOrderById(@Param("orderId") Long orderId);
+
+    /** 课程订单：后台列表 */
+    public List<ShopOrder> selectCourseOrderList(ShopOrder order);
+
+    /** 课程订单：确认收款 */
+    public int markCoursePaid(@Param("orderId") Long orderId, @Param("paymentMethod") String paymentMethod);
+
+    /** 课程订单：取消 */
+    public int cancelCourseOrder(@Param("orderId") Long orderId);
 }

@@ -9,6 +9,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="orderNo"          column="order_no"          />
 		<result property="orderType"        column="order_type"        />
 		<result property="orderStatus"      column="order_status"      />
+		<result property="sellerId"         column="seller_id"         />
+		<result property="sellerName"       column="seller_name"       />
 		<result property="productSource"    column="product_source"    />
 		<result property="redemptionCode"   column="redemption_code"   />
 		<result property="userId"           column="user_id"           />
@@ -38,6 +40,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<sql id="orderColumns">
 		o.order_id, o.order_no, o.order_type, o.order_status, o.product_source,
+		o.seller_id, o.seller_name,
 		o.redemption_code, o.user_id, o.product_id, o.product_name, o.cover_url,
 		o.points_cost, o.pay_amount, o.quantity, o.payment_method,
 		o.address_id, o.receiver_name, o.receiver_phone, o.receiver_address,
@@ -46,7 +49,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		(select u.user_name from sys_user u where u.user_id = o.user_id) as user_name,
 		(case o.order_status
 			when 'PENDING_PAYMENT' then '待付款'
-			when 'PAID' then '待发货'
+			when 'PAID' then case when o.order_type = 'COURSE' then '已支付' else '待发货' end
 			when 'SHIPPED' then '已发货'
 			when 'COMPLETED' then '已完成'
 			when 'CANCELLED' then '已取消'
@@ -203,6 +206,75 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		       update_time = sysdate()
 		 where order_id = #{orderId}
 		   and order_type = 'CASH'
+		   and order_status = 'PENDING_PAYMENT'
+	</update>
+
+	<!-- ==================== 课程订单 ==================== -->
+	<insert id="insertCourseOrder" parameterType="ShopOrder" useGeneratedKeys="true" keyProperty="orderId">
+		insert into learning_shop_order (
+			order_no, order_type, order_status, product_source, seller_id, seller_name,
+			user_id, product_id, product_name, cover_url,
+			points_cost, pay_amount, quantity, payment_method, create_time
+		) values (
+			#{orderNo}, 'COURSE', 'PENDING_PAYMENT', 'COURSE', #{sellerId}, #{sellerName},
+			#{userId}, #{productId}, #{productName}, #{coverUrl,jdbcType=VARCHAR},
+			0, #{payAmount}, 1, null, sysdate()
+		)
+	</insert>
+
+	<select id="selectCourseOrdersByUser" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		 where o.user_id = #{userId}
+		   and o.order_type = 'COURSE'
+		 order by o.order_id desc
+	</select>
+
+	<select id="selectCourseOrderByUserAndId" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		 where o.order_id = #{orderId}
+		   and o.user_id = #{userId}
+		   and o.order_type = 'COURSE'
+	</select>
+
+	<select id="selectCourseOrderById" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		 where o.order_id = #{orderId}
+		   and o.order_type = 'COURSE'
+	</select>
+
+	<select id="selectCourseOrderList" parameterType="ShopOrder" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		<where>
+			o.order_type = 'COURSE'
+			<if test="orderNo != null and orderNo != ''">and o.order_no like concat('%', #{orderNo}, '%')</if>
+			<if test="userName != null and userName != ''">
+				and exists (select 1 from sys_user u where u.user_id = o.user_id
+				            and u.user_name like concat('%', #{userName}, '%'))
+			</if>
+			<if test="productName != null and productName != ''">and o.product_name like concat('%', #{productName}, '%')</if>
+			<if test="orderStatus != null and orderStatus != ''">and o.order_status = #{orderStatus}</if>
+		</where>
+		order by o.order_id desc
+	</select>
+
+	<update id="markCoursePaid">
+		update learning_shop_order
+		   set order_status = 'PAID', payment_method = #{paymentMethod},
+		       pay_time = sysdate(), update_time = sysdate()
+		 where order_id = #{orderId}
+		   and order_type = 'COURSE'
+		   and order_status = 'PENDING_PAYMENT'
+	</update>
+
+	<update id="cancelCourseOrder">
+		update learning_shop_order
+		   set order_status = 'CANCELLED', cancel_time = sysdate(), update_time = sysdate()
+		 where order_id = #{orderId}
+		   and order_type = 'COURSE'
 		   and order_status = 'PENDING_PAYMENT'
 	</update>
 

@@ -1,8 +1,11 @@
 package com.ruoyi.course.domain;
 
+import java.math.BigDecimal;
+import java.util.Date;
 import jakarta.validation.constraints.*;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ruoyi.common.annotation.Excel;
 import com.ruoyi.common.annotation.Excel.ColumnType;
 import com.ruoyi.common.core.domain.BaseEntity;
@@ -31,6 +34,11 @@ public class Course extends BaseEntity
     /** 默认排序方式：上传日期倒序 */
     public static final String SORT_BY_DEFAULT = SORT_BY_CREATE_TIME;
 
+    /** 审核状态 */
+    public static final String AUDIT_PENDING = "PENDING";
+    public static final String AUDIT_APPROVED = "APPROVED";
+    public static final String AUDIT_REJECTED = "REJECTED";
+
     /** 课程ID */
     @Excel(name = "课程ID", cellType = ColumnType.NUMERIC)
     private Long courseId;
@@ -42,6 +50,40 @@ public class Course extends BaseEntity
     /** 所属类别ID（逻辑关联 learning_category.category_id） */
     @Excel(name = "所属类别", cellType = ColumnType.NUMERIC)
     private Long categoryId;
+
+    /** 课程作者用户ID（所有登录用户都可创建课程） */
+    private Long authorId;
+
+    /** 作者昵称（展示字段，非本表列） */
+    private String authorName;
+
+    /** 售价，0 表示免费 */
+    private BigDecimal price;
+
+    /** 审核状态 PENDING/APPROVED/REJECTED */
+    private String auditStatus;
+
+    /** 审核意见 */
+    private String auditRemark;
+
+    /** 审核人 */
+    private String auditBy;
+
+    /** 审核时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private Date auditTime;
+
+    /** 是否免费（1免费 0付费，非本表列，按 price 计算） */
+    private Integer isFree;
+
+    /** 当前用户是否已拥有课程（非本表列） */
+    private Boolean isJoined;
+
+    /** 视频是否锁定（付费未购买，非本表列） */
+    private Boolean videoLocked;
+
+    /** 商城关键字（展示字段，非本表列） */
+    private String keyword;
 
     /** 封面图片地址 */
     private String coverUrl;
@@ -119,6 +161,116 @@ public class Course extends BaseEntity
     public void setCategoryId(Long categoryId)
     {
         this.categoryId = categoryId;
+    }
+
+    public Long getAuthorId()
+    {
+        return authorId;
+    }
+
+    public void setAuthorId(Long authorId)
+    {
+        this.authorId = authorId;
+    }
+
+    public String getAuthorName()
+    {
+        return authorName;
+    }
+
+    public void setAuthorName(String authorName)
+    {
+        this.authorName = authorName;
+    }
+
+    public BigDecimal getPrice()
+    {
+        return price;
+    }
+
+    public void setPrice(BigDecimal price)
+    {
+        this.price = price;
+    }
+
+    public String getAuditStatus()
+    {
+        return auditStatus;
+    }
+
+    public void setAuditStatus(String auditStatus)
+    {
+        this.auditStatus = auditStatus;
+    }
+
+    public String getAuditRemark()
+    {
+        return auditRemark;
+    }
+
+    public void setAuditRemark(String auditRemark)
+    {
+        this.auditRemark = auditRemark;
+    }
+
+    public String getAuditBy()
+    {
+        return auditBy;
+    }
+
+    public void setAuditBy(String auditBy)
+    {
+        this.auditBy = auditBy;
+    }
+
+    public Date getAuditTime()
+    {
+        return auditTime;
+    }
+
+    public void setAuditTime(Date auditTime)
+    {
+        this.auditTime = auditTime;
+    }
+
+    public Integer getIsFree()
+    {
+        return isFree;
+    }
+
+    public void setIsFree(Integer isFree)
+    {
+        this.isFree = isFree;
+    }
+
+    public Boolean getIsJoined()
+    {
+        return isJoined;
+    }
+
+    public void setIsJoined(Boolean isJoined)
+    {
+        this.isJoined = isJoined;
+    }
+
+    public Boolean getVideoLocked()
+    {
+        return videoLocked;
+    }
+
+    public void setVideoLocked(Boolean videoLocked)
+    {
+        this.videoLocked = videoLocked;
+    }
+
+    public String getKeyword()
+    {
+        return keyword;
+    }
+
+    public void setKeyword(String keyword)
+    {
+        this.keyword = keyword;
     }
 
     @Size(min = 0, max = 500, message = "封面图片地址长度不能超过500个字符")

@@ -39,6 +39,12 @@ public class ShopOrder implements Serializable
     /** 订单状态 */
     private String orderStatus;
 
+    /** 卖家用户ID（课程订单） */
+    private Long sellerId;
+
+    /** 卖家昵称 */
+    private String sellerName;
+
     /** 商品来源：SHOP 积分商品 / MALL 现金商品 */
     private String productSource;
 
@@ -158,6 +164,26 @@ public class ShopOrder implements Serializable
     public void setOrderStatus(String orderStatus)
     {
         this.orderStatus = orderStatus;
+    }
+
+    public Long getSellerId()
+    {
+        return sellerId;
+    }
+
+    public void setSellerId(Long sellerId)
+    {
+        this.sellerId = sellerId;
+    }
+
+    public String getSellerName()
+    {
+        return sellerName;
+    }
+
+    public void setSellerName(String sellerName)
+    {
+        this.sellerName = sellerName;
     }
 
     public String getProductSource()

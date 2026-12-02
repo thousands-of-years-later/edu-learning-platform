@@ -33,6 +33,13 @@
             <artifactId>learning-user</artifactId>
             <version>${ruoyi.version}</version>
         </dependency>
+
+        <!-- 课程商城：课程/选课/作者校验 -->
+        <dependency>
+            <groupId>com.ruoyi</groupId>
+            <artifactId>learning-course</artifactId>
+            <version>${ruoyi.version}</version>
+        </dependency>
     </dependencies>
 
 </project>

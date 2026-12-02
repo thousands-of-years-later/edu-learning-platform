@@ -4,8 +4,10 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.ruoyi.common.core.api.ApiContext;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.page.TableDataInfo;
@@ -59,8 +61,9 @@ public class ApiV1CourseController extends BaseController
         // 校验/归一化必须在 startPage() 之前：PageHelper 的分页参数挂在 ThreadLocal 上，
         // 校验失败若发生在 startPage() 之后且没有查询消费它，参数会残留到本线程的下一条查询
         courseService.checkSortBy(course);
-        // 客户端传什么 status 都不算数：App 只能看到正常课程
+        // 客户端传什么 status 都不算数：App 只能看到正常且审核通过的课程
         course.setStatus("0");
+        course.setAuditStatus(Course.AUDIT_APPROVED);
         startPage();
         List<Course> list = courseService.selectCourseList(course);
         return getDataTable(list);
@@ -86,11 +89,41 @@ public class ApiV1CourseController extends BaseController
         {
             return AjaxResult.error("课程ID不合法");
         }
-        CourseDetail detail = courseService.selectCourseDetail(id);
+        CourseDetail detail = courseService.selectCourseDetail(id, ApiContext.getUserId());
         if (StringUtils.isNull(detail))
         {
             return AjaxResult.error("课程不存在或已下架");
         }
         return AjaxResult.success(detail);
+    }
+
+    /**
+     * 免费课程加入；付费课程请先下单。
+     */
+    @PostMapping("/{courseId}/join")
+    public AjaxResult join(@PathVariable("courseId") String courseId)
+    {
+        Long id = Convert.toLong(courseId);
+        if (StringUtils.isNull(id))
+        {
+            return AjaxResult.error("课程ID不合法");
+        }
+        courseService.joinFreeCourse(ApiContext.getUserId(), id);
+        return AjaxResult.success("已加入课程");
+    }
+
+    /**
+     * 我的课程（已购/已加入）。
+     */
+    @GetMapping("/my")
+    public TableDataInfo my()
+    {
+        Long userId = ApiContext.getUserId();
+        if (userId == null)
+        {
+            return getDataTable(java.util.List.of());
+        }
+        startPage();
+        return getDataTable(courseService.selectMyCourses(userId));
     }
 }

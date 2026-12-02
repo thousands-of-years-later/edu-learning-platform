@@ -51,6 +51,27 @@ public interface ICourseService
      */
     public CourseDetail selectCourseDetail(Long courseId);
 
+    /** 客户端课程详情：带当前用户是否已购/视频是否锁定 */
+    public CourseDetail selectCourseDetail(Long courseId, Long viewerId);
+
+    /** 用户是否已拥有课程 */
+    public boolean isEnrolled(Long userId, Long courseId);
+
+    /** 免费课程加入 */
+    public void joinFreeCourse(Long userId, Long courseId);
+
+    /** 我的课程（已购/已加入） */
+    public List<Course> selectMyCourses(Long userId);
+
+    /** 当前用户是否课程作者（管理员由调用方判断） */
+    public boolean isCourseAuthor(Long courseId, Long userId);
+
+    /** 课程是否已有付费订单/购买记录 */
+    public boolean hasPaidOrder(Long courseId);
+
+    /** 普通用户修改课程内容后，重新进入待审核状态 */
+    public void markPending(Long courseId);
+
     /**
      * 校验课程名称是否唯一
      *

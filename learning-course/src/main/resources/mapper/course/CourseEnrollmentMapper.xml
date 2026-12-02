@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.course.mapper.CourseEnrollmentMapper">
+
+    <resultMap type="CourseEnrollment" id="CourseEnrollmentResult">
+        <id property="enrollmentId" column="enrollment_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="courseId" column="course_id"/>
+        <result property="orderId" column="order_id"/>
+        <result property="source" column="source"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <select id="selectByUserAndCourse" resultMap="CourseEnrollmentResult">
+        select enrollment_id, user_id, course_id, order_id, source, create_time
+          from learning_course_enrollment
+         where user_id = #{userId} and course_id = #{courseId}
+         limit 1
+    </select>
+
+    <insert id="insertEnrollment" parameterType="CourseEnrollment" useGeneratedKeys="true" keyProperty="enrollmentId">
+        insert ignore into learning_course_enrollment
+            (user_id, course_id, order_id, source, create_time)
+        values
+            (#{userId}, #{courseId}, #{orderId,jdbcType=BIGINT}, #{source}, sysdate())
+    </insert>
+
+    <select id="selectCourseIdsByUser" resultType="java.lang.Long">
+        select course_id from learning_course_enrollment where user_id = #{userId}
+    </select>
+
+    <select id="countByCourse" resultType="int">
+        select count(1) from learning_course_enrollment where course_id = #{courseId}
+    </select>
+</mapper>

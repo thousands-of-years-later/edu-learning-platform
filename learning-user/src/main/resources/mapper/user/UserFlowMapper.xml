@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.user.mapper.UserFlowMapper">
+
+    <resultMap type="UserFlow" id="UserFlowResult">
+        <id property="flowId" column="flow_id"/>
+        <result property="flowNo" column="flow_no"/>
+        <result property="userId" column="user_id"/>
+        <result property="userName" column="user_name"/>
+        <result property="orderId" column="order_id"/>
+        <result property="bizType" column="biz_type"/>
+        <result property="direction" column="direction"/>
+        <result property="amount" column="amount"/>
+        <result property="balanceBefore" column="balance_before"/>
+        <result property="balanceAfter" column="balance_after"/>
+        <result property="courseId" column="course_id"/>
+        <result property="courseName" column="course_name"/>
+        <result property="counterpartyUserId" column="counterparty_user_id"/>
+        <result property="paymentMethod" column="payment_method"/>
+        <result property="status" column="status"/>
+        <result property="remark" column="remark"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <sql id="flowColumns">
+        f.flow_id, f.flow_no, f.user_id, f.order_id, f.biz_type, f.direction, f.amount,
+        f.balance_before, f.balance_after, f.course_id, f.course_name,
+        f.counterparty_user_id, f.payment_method, f.status, f.remark, f.create_time,
+        (select u.user_name from sys_user u where u.user_id = f.user_id) as user_name
+    </sql>
+
+    <insert id="insertFlow" parameterType="UserFlow" useGeneratedKeys="true" keyProperty="flowId">
+        insert into learning_user_flow (
+            flow_no, user_id, order_id, biz_type, direction, amount, balance_before, balance_after,
+            course_id, course_name, counterparty_user_id, payment_method, status, remark, create_time
+        ) values (
+            #{flowNo}, #{userId}, #{orderId,jdbcType=BIGINT}, #{bizType}, #{direction}, #{amount},
+            #{balanceBefore,jdbcType=DECIMAL}, #{balanceAfter,jdbcType=DECIMAL},
+            #{courseId,jdbcType=BIGINT}, #{courseName,jdbcType=VARCHAR},
+            #{counterpartyUserId,jdbcType=BIGINT}, #{paymentMethod,jdbcType=VARCHAR},
+            #{status}, #{remark,jdbcType=VARCHAR}, sysdate()
+        )
+    </insert>
+
+    <select id="selectByOrderUserBiz" resultMap="UserFlowResult">
+        select <include refid="flowColumns"/>
+          from learning_user_flow f
+         where f.order_id = #{orderId} and f.user_id = #{userId} and f.biz_type = #{bizType}
+         limit 1
+    </select>
+
+    <select id="selectByUser" resultMap="UserFlowResult">
+        select <include refid="flowColumns"/>
+          from learning_user_flow f
+         where f.user_id = #{userId}
+         order by f.flow_id desc
+    </select>
+
+    <select id="selectList" parameterType="UserFlow" resultMap="UserFlowResult">
+        select <include refid="flowColumns"/>
+          from learning_user_flow f
+        <where>
+            <if test="userId != null">and f.user_id = #{userId}</if>
+            <if test="orderId != null">and f.order_id = #{orderId}</if>
+            <if test="bizType != null and bizType != ''">and f.biz_type = #{bizType}</if>
+            <if test="courseId != null">and f.course_id = #{courseId}</if>
+            <if test="userName != null and userName != ''">
+                and exists (select 1 from sys_user u where u.user_id = f.user_id
+                            and u.user_name like concat('%', #{userName}, '%'))
+            </if>
+        </where>
+        order by f.flow_id desc
+    </select>
+</mapper>

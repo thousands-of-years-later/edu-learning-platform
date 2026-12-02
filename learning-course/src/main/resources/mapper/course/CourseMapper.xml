@@ -8,6 +8,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<id     property="courseId"      column="course_id"      />
 		<result property="courseName"    column="course_name"    />
 		<result property="categoryId"    column="category_id"    />
+		<result property="authorId"      column="author_id"      />
+		<result property="authorName"    column="author_name"    />
+		<result property="price"         column="price"          />
+		<result property="auditStatus"   column="audit_status"   />
+		<result property="auditRemark"   column="audit_remark"   />
+		<result property="auditBy"       column="audit_by"       />
+		<result property="auditTime"     column="audit_time"     />
+		<result property="isFree"        column="is_free"        />
 		<result property="coverUrl"      column="cover_url"      />
 		<result property="intro"         column="intro"          />
 		<result property="likeCount"     column="like_count"     />
@@ -28,12 +36,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<!-- 类别名称为逻辑外键关联查询，类别被删除时不影响课程本身的读取 -->
 	<sql id="selectCourseVo">
-		select c.course_id, c.course_name, c.category_id, c.cover_url, c.intro,
+		select c.course_id, c.course_name, c.category_id, c.author_id, c.price,
+		       c.audit_status, c.audit_remark, c.audit_by, c.audit_time,
+		       c.cover_url, c.intro,
 		       c.like_count, c.favorite_count, c.comment_count, c.view_count,
 		       c.rating_count, c.rating_score,
 		       c.status, c.del_flag,
 		       c.create_by, c.create_time, c.update_by, c.update_time, c.remark,
-		       cat.category_name
+		       cat.category_name,
+		       (select u.user_name from sys_user u where u.user_id = c.author_id) as author_name,
+		       case when c.price &lt;= 0 then 1 else 0 end as is_free
 		  from learning_course c
 		  left join learning_category cat on cat.category_id = c.category_id and cat.del_flag = '0'
 	</sql>
@@ -50,6 +62,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			</if>
 			<if test="status != null and status != ''">
 				AND c.status = #{status}
+			</if>
+			<if test="authorId != null">
+				AND c.author_id = #{authorId}
+			</if>
+			<if test="auditStatus != null and auditStatus != ''">
+				AND c.audit_status = #{auditStatus}
+			</if>
+			<if test="keyword != null and keyword != ''">
+				AND c.course_name like concat('%', #{keyword}, '%')
 			</if>
 		</where>
 		<!--
@@ -98,6 +119,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
  			<if test="status != null and status != ''">status,</if>
  			<if test="remark != null and remark != ''">remark,</if>
  			<if test="createBy != null and createBy != ''">create_by,</if>
+ 			<if test="authorId != null">author_id,</if>
+ 			<if test="price != null">price,</if>
+ 			<if test="auditStatus != null and auditStatus != ''">audit_status,</if>
  			create_time
  		)values(
  			<if test="courseName != null and courseName != ''">#{courseName},</if>
@@ -107,6 +131,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
  			<if test="status != null and status != ''">#{status},</if>
  			<if test="remark != null and remark != ''">#{remark},</if>
  			<if test="createBy != null and createBy != ''">#{createBy},</if>
+ 			<if test="authorId != null">#{authorId},</if>
+ 			<if test="price != null">#{price},</if>
+ 			<if test="auditStatus != null and auditStatus != ''">#{auditStatus},</if>
  			sysdate()
  		)
 	</insert>
@@ -120,6 +147,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
  			category_id = #{categoryId,jdbcType=BIGINT},
  			<if test="coverUrl != null">cover_url = #{coverUrl},</if>
  			<if test="intro != null">intro = #{intro},</if>
+ 			<if test="price != null">price = #{price},</if>
+ 			<if test="auditStatus != null and auditStatus != ''">audit_status = #{auditStatus},</if>
+ 			<if test="auditRemark != null">audit_remark = #{auditRemark},</if>
+ 			<if test="auditBy != null">audit_by = #{auditBy},</if>
+ 			<if test="auditTime != null">audit_time = #{auditTime},</if>
  			<if test="status != null and status != ''">status = #{status},</if>
  			<if test="remark != null">remark = #{remark},</if>
  			<if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>
@@ -151,6 +183,25 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<select id="countCourseByCategoryId" parameterType="Long" resultType="int">
 		select count(1) from learning_course where category_id = #{categoryId} and del_flag = '0'
+	</select>
+
+	<select id="selectCourseListByIds" resultMap="CourseResult">
+		<include refid="selectCourseVo"/>
+		where c.del_flag = '0' and c.status = '0'
+		  and c.course_id in
+		<foreach collection="courseIds" item="courseId" open="(" separator="," close=")">
+			#{courseId}
+		</foreach>
+		order by c.create_time desc, c.course_id desc
+	</select>
+
+	<select id="countPaidOrderByCourseId" parameterType="Long" resultType="int">
+		select count(1)
+		  from learning_shop_order
+		 where product_source = 'COURSE'
+		   and product_id = #{courseId}
+		   and order_type = 'COURSE'
+		   and order_status in ('PAID','COMPLETED')
 	</select>
 
 	<!--

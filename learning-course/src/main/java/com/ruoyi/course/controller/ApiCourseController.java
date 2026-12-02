@@ -53,8 +53,9 @@ public class ApiCourseController extends BaseController
         // 校验/归一化必须在 startPage() 之前：PageHelper 的分页参数挂在 ThreadLocal 上，
         // 校验失败若发生在 startPage() 之后且没有查询消费它，参数会残留到本线程的下一条查询
         courseService.checkSortBy(course);
-        // 客户端传什么 status 都不算数：App 只能看到正常课程
+        // 客户端传什么 status 都不算数：App 只能看到正常且审核通过的课程
         course.setStatus("0");
+        course.setAuditStatus(Course.AUDIT_APPROVED);
         startPage();
         List<Course> list = courseService.selectCourseList(course);
         return getDataTable(list);
@@ -78,7 +79,7 @@ public class ApiCourseController extends BaseController
         {
             return AjaxResult.error("课程ID不合法");
         }
-        CourseDetail detail = courseService.selectCourseDetail(id);
+        CourseDetail detail = courseService.selectCourseDetail(id, com.ruoyi.common.utils.ShiroUtils.getUserId());
         if (StringUtils.isNull(detail))
         {
             return AjaxResult.error("课程不存在或已下架");

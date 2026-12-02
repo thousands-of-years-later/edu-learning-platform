@@ -1,5 +1,6 @@
 package com.ruoyi.shopping.service.impl;
 
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,11 @@ public class ShopProductServiceImpl implements IShopProductService
     {
         ShopProduct query = product == null ? new ShopProduct() : product;
         query.setProductName(StringUtils.trim(query.getProductName()));
+        // 兼容旧后台：未指定售卖方式时只看积分商品
+        if (StringUtils.isEmpty(query.getSaleMode()))
+        {
+            query.setSaleMode(ShopProduct.SALE_MODE_POINTS);
+        }
         return shopProductMapper.selectShopProductList(query);
     }
 
@@ -45,6 +51,10 @@ public class ShopProductServiceImpl implements IShopProductService
     {
         ShopProduct query = product == null ? new ShopProduct() : product;
         query.setKeyword(StringUtils.trim(query.getKeyword()));
+        if (StringUtils.isEmpty(query.getSaleMode()))
+        {
+            query.setSaleMode(ShopProduct.SALE_MODE_POINTS);
+        }
         return shopProductMapper.selectVisibleProductList(query);
     }
 
@@ -96,7 +106,30 @@ public class ShopProductServiceImpl implements IShopProductService
         {
             throw new ServiceException("商品名称不能为空");
         }
-        if (product.getPointsPrice() == null || product.getPointsPrice() < 1)
+        if (StringUtils.isEmpty(product.getSaleMode()))
+        {
+            product.setSaleMode(ShopProduct.SALE_MODE_POINTS);
+        }
+        if (ShopProduct.SALE_MODE_CASH.equals(product.getSaleMode()))
+        {
+            BigDecimal price = product.getCashPrice();
+            if (price == null || price.compareTo(BigDecimal.ZERO) <= 0)
+            {
+                throw new ServiceException("现金售价必须大于 0");
+            }
+            if (price.scale() > 2)
+            {
+                price = price.setScale(2, java.math.RoundingMode.HALF_UP);
+                product.setCashPrice(price);
+            }
+            // 现金商品不消耗积分，避免出现 0 积分商品被积分兑换
+            product.setPointsPrice(0);
+        }
+        else if (!ShopProduct.SALE_MODE_POINTS.equals(product.getSaleMode()))
+        {
+            throw new ServiceException("售卖方式不合法");
+        }
+        else if (product.getPointsPrice() == null || product.getPointsPrice() < 1)
         {
             throw new ServiceException("兑换积分必须大于 0");
         }

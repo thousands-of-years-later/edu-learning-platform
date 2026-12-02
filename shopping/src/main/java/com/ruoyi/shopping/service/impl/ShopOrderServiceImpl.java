@@ -77,7 +77,7 @@ public class ShopOrderServiceImpl implements IShopOrderService
 
         // 先读一次用于报错文案和下单快照；真正的防超卖/防改价在下一条条件 UPDATE 里
         ShopProduct product = shopProductMapper.selectVisibleProductById(productId);
-        if (product == null)
+        if (product == null || !ShopProduct.SALE_MODE_POINTS.equals(product.getSaleMode()))
         {
             throw new ServiceException("商品不存在或已下架");
         }
@@ -130,6 +130,7 @@ public class ShopOrderServiceImpl implements IShopOrderService
         for (int attempt = 0; attempt < CODE_MAX_ATTEMPTS; attempt++)
         {
             order.setRedemptionCode(RedemptionCodeUtils.generate());
+            order.setOrderNo("P" + order.getRedemptionCode());
             try
             {
                 shopOrderMapper.insertShopOrder(order);

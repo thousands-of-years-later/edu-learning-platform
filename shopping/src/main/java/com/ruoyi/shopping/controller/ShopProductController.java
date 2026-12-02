@@ -78,6 +78,8 @@ public class ShopProductController extends BaseController
     @ResponseBody
     public TableDataInfo list(ShopProduct product)
     {
+        // 积分商城后台只显示积分商品，现金商品走 /mall/product
+        product.setSaleMode(ShopProduct.SALE_MODE_POINTS);
         startPage();
         List<ShopProduct> list = shopProductService.selectShopProductList(product);
         return getDataTable(list);
@@ -89,6 +91,7 @@ public class ShopProductController extends BaseController
     @ResponseBody
     public AjaxResult addSave(@Validated ShopProduct product)
     {
+        product.setSaleMode(ShopProduct.SALE_MODE_POINTS);
         product.setCreateBy(getLoginName());
         return toAjax(shopProductService.insertShopProduct(product));
     }
@@ -99,6 +102,7 @@ public class ShopProductController extends BaseController
     @ResponseBody
     public AjaxResult editSave(@Validated ShopProduct product)
     {
+        product.setSaleMode(ShopProduct.SALE_MODE_POINTS);
         product.setUpdateBy(getLoginName());
         return toAjax(shopProductService.updateShopProduct(product));
     }

@@ -56,4 +56,9 @@ public interface ShopProductMapper
      * @return 影响行数（1 成功 / 0 失败）
      */
     public int decreaseStock(@Param("productId") Long productId, @Param("pointsPrice") int pointsPrice);
+
+    /**
+     * 现金订单确认收款扣库存：按购买数量扣减，库存不足返回 0。
+     */
+    public int decreaseCashStock(@Param("productId") Long productId, @Param("quantity") int quantity);
 }

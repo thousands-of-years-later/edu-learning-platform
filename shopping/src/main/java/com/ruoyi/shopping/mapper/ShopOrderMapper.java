@@ -27,4 +27,27 @@ public interface ShopOrderMapper
      * 新增兑换记录，回填 orderId（用于积分流水 ref_id）
      */
     public int insertShopOrder(ShopOrder order);
+
+    /**
+     * 付费商城后台订单列表（只查 CASH）
+     */
+    public List<ShopOrder> selectMallOrderList(ShopOrder order);
+
+    public ShopOrder selectMallOrderById(Long orderId);
+
+    public ShopOrder selectMallOrderByUserAndId(@Param("userId") Long userId, @Param("orderId") Long orderId);
+
+    public List<ShopOrder> selectMallOrdersByUser(@Param("userId") Long userId, @Param("status") String status);
+
+    public int insertCashOrder(ShopOrder order);
+
+    public int markPaid(@Param("orderId") Long orderId, @Param("paymentMethod") String paymentMethod);
+
+    public int shipOrder(@Param("orderId") Long orderId,
+                         @Param("shippingCompany") String shippingCompany,
+                         @Param("trackingNo") String trackingNo);
+
+    public int completeOrder(@Param("orderId") Long orderId);
+
+    public int cancelOrder(@Param("orderId") Long orderId);
 }

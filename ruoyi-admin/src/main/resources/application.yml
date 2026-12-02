@@ -197,3 +197,9 @@ csrf:
 agent:
   base-url: ${AGENT_BASE_URL:http://127.0.0.1:8100}
   internal-token: ${AGENT_INTERNAL_TOKEN:}
+
+# 付费商城
+mall:
+  pay:
+    # mock：允许 /api/v1/mall/order/mock-pay 模拟支付；offline：只能后台确认收款
+    mode: ${MALL_PAY_MODE:mock}

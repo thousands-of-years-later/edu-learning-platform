@@ -38,8 +38,8 @@ public class ApiV1ShopProductController extends BaseController
     @GetMapping("/list")
     public TableDataInfo list(ShopProduct product)
     {
-        // 校验/归一化在 startPage() 之前：PageHelper 的分页参数挂在 ThreadLocal 上，
-        // 校验失败若发生在 startPage() 之后且没有查询消费它，参数会残留到本线程的下一条查询
+        // 积分商城接口只返回积分商品；现金商品走 /api/v1/mall/product/list
+        product.setSaleMode(ShopProduct.SALE_MODE_POINTS);
         startPage();
         return getDataTable(shopProductService.selectVisibleProductList(product));
     }
@@ -62,7 +62,7 @@ public class ApiV1ShopProductController extends BaseController
             return AjaxResult.error("商品ID不合法");
         }
         ShopProduct product = shopProductService.selectVisibleProductById(id);
-        if (StringUtils.isNull(product))
+        if (StringUtils.isNull(product) || !ShopProduct.SALE_MODE_POINTS.equals(product.getSaleMode()))
         {
             return AjaxResult.error("商品不存在或已下架");
         }

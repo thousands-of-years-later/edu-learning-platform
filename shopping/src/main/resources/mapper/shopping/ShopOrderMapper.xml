@@ -5,30 +5,62 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 <mapper namespace="com.ruoyi.shopping.mapper.ShopOrderMapper">
 
 	<resultMap type="ShopOrder" id="ShopOrderResult">
-		<id     property="orderId"        column="order_id"        />
-		<result property="redemptionCode" column="redemption_code" />
-		<result property="userId"         column="user_id"         />
-		<result property="userName"       column="user_name"       />
-		<result property="productId"      column="product_id"      />
-		<result property="productName"    column="product_name"    />
-		<result property="coverUrl"       column="cover_url"       />
-		<result property="pointsCost"     column="points_cost"     />
-		<result property="createTime"     column="create_time"     />
+		<id     property="orderId"          column="order_id"          />
+		<result property="orderNo"          column="order_no"          />
+		<result property="orderType"        column="order_type"        />
+		<result property="orderStatus"      column="order_status"      />
+		<result property="productSource"    column="product_source"    />
+		<result property="redemptionCode"   column="redemption_code"   />
+		<result property="userId"           column="user_id"           />
+		<result property="userName"         column="user_name"         />
+		<result property="productId"        column="product_id"        />
+		<result property="productName"      column="product_name"      />
+		<result property="coverUrl"         column="cover_url"         />
+		<result property="pointsCost"       column="points_cost"       />
+		<result property="payAmount"        column="pay_amount"        />
+		<result property="quantity"         column="quantity"          />
+		<result property="paymentMethod"    column="payment_method"    />
+		<result property="addressId"        column="address_id"        />
+		<result property="receiverName"     column="receiver_name"     />
+		<result property="receiverPhone"    column="receiver_phone"    />
+		<result property="receiverAddress"  column="receiver_address"  />
+		<result property="shippingCompany"  column="shipping_company"  />
+		<result property="trackingNo"       column="tracking_no"       />
+		<result property="payTime"          column="pay_time"          />
+		<result property="shipTime"         column="ship_time"         />
+		<result property="finishTime"       column="finish_time"       />
+		<result property="cancelTime"       column="cancel_time"       />
+		<result property="updateTime"       column="update_time"       />
+		<result property="remark"           column="remark"            />
+		<result property="orderStatusText"  column="order_status_text" />
+		<result property="createTime"       column="create_time"       />
 	</resultMap>
 
-	<!--
-	  后台兑换记录列表：用户昵称用标量子查询，不 join sys_user，
-	  避免 PageHelper 按客户端排序字段拼 order by 时出现 user_name 歧义。
-	-->
+	<sql id="orderColumns">
+		o.order_id, o.order_no, o.order_type, o.order_status, o.product_source,
+		o.redemption_code, o.user_id, o.product_id, o.product_name, o.cover_url,
+		o.points_cost, o.pay_amount, o.quantity, o.payment_method,
+		o.address_id, o.receiver_name, o.receiver_phone, o.receiver_address,
+		o.shipping_company, o.tracking_no, o.pay_time, o.ship_time,
+		o.finish_time, o.cancel_time, o.update_time, o.remark, o.create_time,
+		(select u.user_name from sys_user u where u.user_id = o.user_id) as user_name,
+		(case o.order_status
+			when 'PENDING_PAYMENT' then '待付款'
+			when 'PAID' then '待发货'
+			when 'SHIPPED' then '已发货'
+			when 'COMPLETED' then '已完成'
+			when 'CANCELLED' then '已取消'
+			else o.order_status end) as order_status_text
+	</sql>
+
+	<!-- 积分商城后台兑换记录：沿用原页面，固定只看 POINTS -->
 	<select id="selectShopOrderList" parameterType="ShopOrder" resultMap="ShopOrderResult">
-		select o.order_id, o.redemption_code, o.user_id, o.product_id, o.product_name,
-		       o.cover_url, o.points_cost, o.create_time,
-		       (select u.user_name from sys_user u where u.user_id = o.user_id) as user_name
+		select <include refid="orderColumns"/>
 		  from learning_shop_order o
 		<where>
+			o.order_type = 'POINTS'
 			<if test="userName != null and userName != ''">
-				and exists (select 1
-				              from sys_user u
+				and exists (select 1 from sys_user u
 				             where u.user_id = o.user_id
 				               and u.user_name like concat('%', #{userName}, '%'))
 			</if>
@@ -42,22 +74,136 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		order by o.order_id desc
 	</select>
 
-	<!-- 用户端「我的兑换」：只按 userId 查，绝不接受前端传 userId -->
+	<!-- 用户端「我的兑换」：固定积分订单 -->
 	<select id="selectByUser" parameterType="java.lang.Long" resultMap="ShopOrderResult">
-		select o.order_id, o.redemption_code, o.user_id, o.product_id, o.product_name,
-		       o.cover_url, o.points_cost, o.create_time
+		select <include refid="orderColumns"/>
 		  from learning_shop_order o
 		 where o.user_id = #{userId}
+		   and o.order_type = 'POINTS'
 		 order by o.order_id desc
 	</select>
 
+	<!-- 付费商城后台订单列表 -->
+	<select id="selectMallOrderList" parameterType="ShopOrder" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		<where>
+			o.order_type = 'CASH'
+			<if test="orderNo != null and orderNo != ''">
+				and o.order_no like concat('%', #{orderNo}, '%')
+			</if>
+			<if test="userName != null and userName != ''">
+				and exists (select 1 from sys_user u
+				             where u.user_id = o.user_id
+				               and u.user_name like concat('%', #{userName}, '%'))
+			</if>
+			<if test="productName != null and productName != ''">
+				and o.product_name like concat('%', #{productName}, '%')
+			</if>
+			<if test="orderStatus != null and orderStatus != ''">
+				and o.order_status = #{orderStatus}
+			</if>
+		</where>
+		order by o.order_id desc
+	</select>
+
+	<select id="selectMallOrderById" parameterType="java.lang.Long" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		 where o.order_id = #{orderId}
+		   and o.order_type = 'CASH'
+	</select>
+
+	<select id="selectMallOrderByUserAndId" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		 where o.order_id = #{orderId}
+		   and o.user_id = #{userId}
+		   and o.order_type = 'CASH'
+	</select>
+
+	<select id="selectMallOrdersByUser" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		 where o.user_id = #{userId}
+		   and o.order_type = 'CASH'
+		   <if test="status != null and status != ''">
+		       and o.order_status = #{status}
+		   </if>
+		 order by o.order_id desc
+	</select>
+
+	<!-- 积分兑换订单：原有逻辑，新增统一字段 -->
 	<insert id="insertShopOrder" parameterType="ShopOrder" useGeneratedKeys="true" keyProperty="orderId">
 		insert into learning_shop_order (
-			redemption_code, user_id, product_id, product_name, cover_url, points_cost, create_time
+			order_no, order_type, order_status, product_source, redemption_code,
+			user_id, product_id, product_name, cover_url, points_cost,
+			pay_amount, quantity, payment_method, create_time
 		) values (
-			#{redemptionCode}, #{userId}, #{productId}, #{productName},
-			#{coverUrl,jdbcType=VARCHAR}, #{pointsCost}, sysdate()
+			#{orderNo}, 'POINTS', 'COMPLETED', 'SHOP', #{redemptionCode},
+			#{userId}, #{productId}, #{productName}, #{coverUrl,jdbcType=VARCHAR}, #{pointsCost},
+			0, 1, 'POINTS', sysdate()
 		)
 	</insert>
+
+	<insert id="insertCashOrder" parameterType="ShopOrder" useGeneratedKeys="true" keyProperty="orderId">
+		insert into learning_shop_order (
+			order_no, order_type, order_status, product_source,
+			user_id, product_id, product_name, cover_url,
+			points_cost, pay_amount, quantity, payment_method,
+			address_id, receiver_name, receiver_phone, receiver_address,
+			create_time
+		) values (
+			#{orderNo}, 'CASH', 'PENDING_PAYMENT', 'MALL',
+			#{userId}, #{productId}, #{productName}, #{coverUrl,jdbcType=VARCHAR},
+			0, #{payAmount}, #{quantity}, null,
+			#{addressId,jdbcType=BIGINT}, #{receiverName}, #{receiverPhone}, #{receiverAddress},
+			sysdate()
+		)
+	</insert>
+
+	<!-- 只有待付款可确认收款；重复调用影响 0 行，由调用方按幂等处理 -->
+	<update id="markPaid">
+		update learning_shop_order
+		   set order_status = 'PAID',
+		       payment_method = #{paymentMethod},
+		       pay_time = sysdate(),
+		       update_time = sysdate()
+		 where order_id = #{orderId}
+		   and order_type = 'CASH'
+		   and order_status = 'PENDING_PAYMENT'
+	</update>
+
+	<update id="shipOrder">
+		update learning_shop_order
+		   set order_status = 'SHIPPED',
+		       shipping_company = #{shippingCompany},
+		       tracking_no = #{trackingNo},
+		       ship_time = sysdate(),
+		       update_time = sysdate()
+		 where order_id = #{orderId}
+		   and order_type = 'CASH'
+		   and order_status = 'PAID'
+	</update>
+
+	<update id="completeOrder">
+		update learning_shop_order
+		   set order_status = 'COMPLETED',
+		       finish_time = sysdate(),
+		       update_time = sysdate()
+		 where order_id = #{orderId}
+		   and order_type = 'CASH'
+		   and order_status = 'SHIPPED'
+	</update>
+
+	<update id="cancelOrder">
+		update learning_shop_order
+		   set order_status = 'CANCELLED',
+		       cancel_time = sysdate(),
+		       update_time = sysdate()
+		 where order_id = #{orderId}
+		   and order_type = 'CASH'
+		   and order_status = 'PENDING_PAYMENT'
+	</update>
 
 </mapper>

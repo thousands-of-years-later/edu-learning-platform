@@ -1,5 +1,6 @@
 package com.ruoyi.shopping.domain;
 
+import java.math.BigDecimal;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -23,6 +24,12 @@ public class ShopProduct extends BaseEntity
     /** 状态：下架（停用） */
     public static final String STATUS_DISABLED = "1";
 
+    /** 售卖方式：积分兑换 */
+    public static final String SALE_MODE_POINTS = "POINTS";
+
+    /** 售卖方式：现金购买 */
+    public static final String SALE_MODE_CASH = "CASH";
+
     /** 删除标志：存在 */
     public static final String DEL_FLAG_NORMAL = "0";
 
@@ -34,6 +41,12 @@ public class ShopProduct extends BaseEntity
 
     /** 分类ID */
     private Long categoryId;
+
+    /** 售卖方式：POINTS 积分 / CASH 现金 */
+    private String saleMode;
+
+    /** 现金售价 */
+    private BigDecimal cashPrice;
 
     /** 商品名称 */
     private String productName;
@@ -89,6 +102,26 @@ public class ShopProduct extends BaseEntity
         this.categoryId = categoryId;
     }
 
+    public String getSaleMode()
+    {
+        return saleMode;
+    }
+
+    public void setSaleMode(String saleMode)
+    {
+        this.saleMode = saleMode;
+    }
+
+    public BigDecimal getCashPrice()
+    {
+        return cashPrice;
+    }
+
+    public void setCashPrice(BigDecimal cashPrice)
+    {
+        this.cashPrice = cashPrice;
+    }
+
     @NotBlank(message = "商品名称不能为空")
     @Size(min = 0, max = 100, message = "商品名称长度不能超过100个字符")
     public String getProductName()
@@ -112,8 +145,7 @@ public class ShopProduct extends BaseEntity
         this.coverUrl = coverUrl;
     }
 
-    @NotNull(message = "兑换积分不能为空")
-    @Min(value = 1, message = "兑换积分必须大于 0")
+    @Min(value = 0, message = "兑换积分不能小于 0")
     public Integer getPointsPrice()
     {
         return pointsPrice;
@@ -214,6 +246,8 @@ public class ShopProduct extends BaseEntity
         return new ToStringBuilder(this, ToStringStyle.MULTI_LINE_STYLE)
             .append("productId", getProductId())
             .append("categoryId", getCategoryId())
+            .append("saleMode", getSaleMode())
+            .append("cashPrice", getCashPrice())
             .append("productName", getProductName())
             .append("coverUrl", getCoverUrl())
             .append("pointsPrice", getPointsPrice())

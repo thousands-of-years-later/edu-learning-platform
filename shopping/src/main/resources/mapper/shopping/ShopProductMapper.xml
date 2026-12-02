@@ -7,6 +7,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<resultMap type="ShopProduct" id="ShopProductResult">
 		<id     property="productId"    column="product_id"    />
 		<result property="categoryId"   column="category_id"   />
+		<result property="saleMode"     column="sale_mode"     />
+		<result property="cashPrice"    column="cash_price"    />
 		<result property="productName"  column="product_name"  />
 		<result property="coverUrl"     column="cover_url"     />
 		<result property="pointsPrice"  column="points_price"  />
@@ -29,7 +31,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	  join 后 order_num / status 等列名会重复，PageHelper 按客户端传的排序字段拼 order by 时容易歧义报错。
 	-->
 	<sql id="selectShopProductVo">
-		select p.product_id, p.category_id, p.product_name, p.cover_url, p.points_price,
+		select p.product_id, p.category_id, p.sale_mode, p.cash_price, p.product_name, p.cover_url, p.points_price,
 		       p.stock, p.sold_count, p.description, p.order_num, p.status, p.del_flag,
 		       p.create_by, p.create_time, p.update_by, p.update_time, p.remark,
 		       (select c.category_name
@@ -43,6 +45,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<include refid="selectShopProductVo"/>
 		<where>
 			p.del_flag = '0'
+			<if test="saleMode != null and saleMode != ''">
+				and p.sale_mode = #{saleMode}
+			</if>
 			<if test="productName != null and productName != ''">
 				and p.product_name like concat('%', #{productName}, '%')
 			</if>
@@ -80,6 +85,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<include refid="selectShopProductVo"/>
 		<where>
 			<include refid="visibleProductWhere"/>
+			<if test="saleMode != null and saleMode != ''">
+				and p.sale_mode = #{saleMode}
+			</if>
 			<if test="categoryId != null">
 				and p.category_id = #{categoryId}
 			</if>
@@ -98,10 +106,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<insert id="insertShopProduct" parameterType="ShopProduct" useGeneratedKeys="true" keyProperty="productId">
 		insert into learning_shop_product (
-			category_id, product_name, cover_url, points_price, stock, sold_count,
+			category_id, sale_mode, product_name, cover_url, points_price, cash_price, stock, sold_count,
 			description, order_num, status, del_flag, create_by, create_time, remark
 		) values (
-			#{categoryId}, #{productName}, #{coverUrl,jdbcType=VARCHAR}, #{pointsPrice}, #{stock}, 0,
+			#{categoryId}, #{saleMode}, #{productName}, #{coverUrl,jdbcType=VARCHAR},
+			#{pointsPrice}, #{cashPrice,jdbcType=DECIMAL}, #{stock}, 0,
 			#{description,jdbcType=VARCHAR}, #{orderNum}, #{status}, '0', #{createBy}, sysdate(), #{remark,jdbcType=VARCHAR}
 		)
 	</insert>
@@ -113,6 +122,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			product_name = #{productName},
 			cover_url = #{coverUrl,jdbcType=VARCHAR},
 			points_price = #{pointsPrice},
+			cash_price = #{cashPrice,jdbcType=DECIMAL},
 			stock = #{stock},
 			<if test="description != null">
 				description = #{description,jdbcType=VARCHAR},
@@ -166,8 +176,27 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		   and stock &gt;= 1
 		   and status = '0'
 		   and del_flag = '0'
+		   and sale_mode = 'POINTS'
 		   and points_price = #{pointsPrice}
 		   and points_price &gt; 0
+		   and exists (select 1
+		                 from learning_shop_category c
+		                where c.category_id = learning_shop_product.category_id
+		                  and c.status = '0'
+		                  and c.del_flag = '0')
+	</update>
+
+	<!-- 现金订单确认收款时扣库存：按购买数量扣，价格已在订单落库时锁定 -->
+	<update id="decreaseCashStock">
+		update learning_shop_product
+		   set stock = stock - #{quantity},
+		       sold_count = sold_count + #{quantity},
+		       update_time = sysdate()
+		 where product_id = #{productId}
+		   and stock &gt;= #{quantity}
+		   and status = '0'
+		   and del_flag = '0'
+		   and sale_mode = 'CASH'
 		   and exists (select 1
 		                 from learning_shop_category c
 		                where c.category_id = learning_shop_product.category_id

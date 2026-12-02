@@ -90,5 +90,37 @@
             </div>
         </div>
     </div>
+
+    <script>
+        // 首页卡片跳转时交给父窗口的页签逻辑处理，避免把“首页”iframe 本身导航走
+        function openAdminTab(url) {
+            try {
+                var link = window.parent.document.querySelector('#side-menu a[href$="' + url + '"]');
+                if (link) {
+                    link.click();
+                    return false;
+                }
+                window.parent.location.hash = '#' + url;
+            } catch (e) {
+                window.location.href = url;
+            }
+            return false;
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            var links = document.querySelectorAll('.wrapper-content a[href]');
+            for (var i = 0; i < links.length; i++) {
+                (function (a) {
+                    var href = a.getAttribute('href');
+                    if (href && href.charAt(0) === '/' && !a.target) {
+                        a.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            openAdminTab(href);
+                        });
+                    }
+                })(links[i]);
+            }
+        });
+    </script>
 </body>
 </html>

@@ -49,7 +49,7 @@
 				    </div>
             	</li>
                 <li>
-                    <a class="menuItem" th:href="@{/system/main}"><i class="fa fa-home"></i> <span class="nav-label">首页</span> </a>
+                    <a class="menuItem" th:href="@{/system/main}" onclick="return resetHomeTab()"><i class="fa fa-home"></i> <span class="nav-label">首页</span> </a>
                 </li>
                 <li th:each="menu : ${menus}">
                 	<a th:class="@{${!#strings.isEmpty(menu.url) && menu.url != '#'} ? ${menu.target}}" th:href="@{${#strings.isEmpty(menu.url)} ? |#| : ${menu.url}}" th:data-refresh="${menu.isRefresh == '0'}">
@@ -251,7 +251,7 @@
             </button>
             <nav class="page-tabs menuTabs">
                 <div class="page-tabs-content">
-                    <a href="javascript:;" class="menuTab" th:data-id="@{/system/main}">首页</a>
+                    <a href="javascript:;" class="menuTab" th:data-id="@{/system/main}" onclick="return resetHomeTab()">首页</a>
                 </div>
             </nav>
             <button class="roll-nav roll-right tabRight">
@@ -353,6 +353,19 @@ function tabActive() {
     if ($mainIframe.length) {
         openToCurrentTab($mainIframe[0]);
     }
+}
+
+// 点击“首页”时恢复欢迎页，避免首页 iframe 被内部跳转改写成其他页面
+function resetHomeTab() {
+    var $mainIframe = $('.mainContent .RuoYi_iframe[data-id="' + ctx + 'system/main"]');
+    if ($mainIframe.length) {
+        var src = $mainIframe.attr('src') || '';
+        if (src.indexOf('/system/main') < 0) {
+            $mainIframe.attr('src', ctx + 'system/main');
+        }
+        openToCurrentTab($mainIframe[0]);
+    }
+    return true;
 }
 
 $(function() {

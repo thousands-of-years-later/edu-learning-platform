@@ -4,8 +4,7 @@ import java.util.ArrayList;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import com.ruoyi.common.core.api.ApiContext;
+import org.springframework.web.bind.annotation.RestController;import com.ruoyi.common.core.api.ApiContext;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.shopping.service.IShopOrderService;
@@ -31,7 +30,7 @@ public class ApiV1ShopOrderController extends BaseController
      *
      * @return {rows:[{orderId, redemptionCode, productId, productName, coverUrl, pointsCost, createTime}], total}
      */
-    @GetMapping("/list")
+    @GetMapping(value = "/list", produces = "application/json;charset=UTF-8")
     public TableDataInfo list()
     {
         Long userId = ApiContext.getUserId();

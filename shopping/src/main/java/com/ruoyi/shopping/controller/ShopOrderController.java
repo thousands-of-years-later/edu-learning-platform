@@ -43,7 +43,7 @@ public class ShopOrderController extends BaseController
      * 这里显式加权限：记录里含用户和兑换码，不给普通角色读。
      */
     @RequiresPermissions("shop:order:list")
-    @PostMapping("/list")
+    @PostMapping(value = "/list", produces = "application/json;charset=UTF-8")
     @ResponseBody
     public TableDataInfo list(ShopOrder order)
     {

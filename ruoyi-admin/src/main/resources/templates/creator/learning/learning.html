@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('我的学习')" />
+</head>
+<body class="gray-bg">
+	<div class="container-div">
+		<div class="col-sm-12 select-table table-striped">
+			<table id="bootstrap-table"></table>
+		</div>
+	</div>
+	<th:block th:include="include :: footer" />
+	<script th:inline="javascript">
+		var prefix = ctx + "creator/learning";
+		$(function() {
+			$.table.init({
+				url: prefix + "/list",
+				modalName: "我的学习",
+				uniqueId: "courseId",
+				sortName: "courseId",
+				sortOrder: "desc",
+				columns: [
+					{ field: 'courseId', title: '课程ID', sortable: true },
+					{ field: 'coverUrl', title: '封面', align: 'center', formatter: function(v) {
+						return $.common.isEmpty(v) ? '<span class="text-muted">无</span>' : $.table.imageView(v, 40, 40);
+					}},
+					{ field: 'courseName', title: '课程名称' },
+					{ field: 'categoryName', title: '类别' },
+					{ field: 'price', title: '售价', formatter: function(v) { return v == null ? '0.00' : Number(v).toFixed(2); } },
+					{ field: 'createTime', title: '课程创建时间', sortable: true }
+				]
+			});
+		});
+	</script>
+</body>
+</html>

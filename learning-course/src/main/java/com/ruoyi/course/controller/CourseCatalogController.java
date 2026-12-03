@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import com.ruoyi.common.core.controller.BaseController;
+import com.ruoyi.common.utils.ShiroUtils;
 import com.ruoyi.course.domain.Course;
 import com.ruoyi.course.domain.CourseChapter;
 import com.ruoyi.course.domain.CourseVideo;
@@ -75,8 +76,13 @@ public class CourseCatalogController extends BaseController
     {
         List<Map<String, Object>> rows = new ArrayList<>();
 
-        // 1、课程节点
-        List<Course> courses = courseService.selectCourseList(new Course());
+        // 1、课程节点：普通用户只能看自己的课程，管理员看全部
+        Course courseQuery = new Course();
+        if (!ShiroUtils.isAdmin())
+        {
+            courseQuery.setAuthorId(ShiroUtils.getUserId());
+        }
+        List<Course> courses = courseService.selectCourseList(courseQuery);
         List<Course> targets = new ArrayList<>();
         for (Course course : courses)
         {

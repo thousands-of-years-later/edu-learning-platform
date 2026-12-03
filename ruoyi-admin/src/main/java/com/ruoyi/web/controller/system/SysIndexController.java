@@ -69,17 +69,22 @@ public class SysIndexController extends BaseController
 
         // 菜单导航显示风格
         String menuStyle = configService.selectConfigByKey("sys.index.menuStyle");
-        // 移动端，默认使左侧导航菜单，否则取默认配置
-        String indexStyle = ServletUtils.checkAgentIsMobile(ServletUtils.getRequest().getHeader("User-Agent")) ? "index" : menuStyle;
+        // 顶栏模式是固定壳，移动端也保持顶栏；其他模式仍按移动端回退左侧菜单
+        String indexStyle = "topnav".equalsIgnoreCase(menuStyle)
+                ? "topnav"
+                : (ServletUtils.checkAgentIsMobile(ServletUtils.getRequest().getHeader("User-Agent")) ? "index" : menuStyle);
 
-        // 优先Cookie配置导航菜单
+        // 优先Cookie配置导航菜单；顶栏模式不允许被旧 Cookie 拉回左侧菜单
         Cookie[] cookies = ServletUtils.getRequest().getCookies();
-        for (Cookie cookie : cookies)
+        if (!"topnav".equalsIgnoreCase(menuStyle))
         {
-            if (StringUtils.isNotEmpty(cookie.getName()) && "nav-style".equalsIgnoreCase(cookie.getName()))
+            for (Cookie cookie : cookies)
             {
-                indexStyle = cookie.getValue();
-                break;
+                if (StringUtils.isNotEmpty(cookie.getName()) && "nav-style".equalsIgnoreCase(cookie.getName()))
+                {
+                    indexStyle = cookie.getValue();
+                    break;
+                }
             }
         }
         String webIndex = "topnav".equalsIgnoreCase(indexStyle) ? "index-topnav" : "index";

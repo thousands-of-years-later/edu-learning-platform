@@ -9,6 +9,7 @@
     <link href="../static/css/font-awesome.min.css" th:href="@{/css/font-awesome.min.css}" rel="stylesheet"/>
     <link href="../static/css/animate.min.css" th:href="@{/css/animate.min.css}" rel="stylesheet"/>
     <link href="../static/css/style.min.css" th:href="@{/css/style.min.css}" rel="stylesheet"/>
+    <link href="../static/css/admin-content.css" th:href="@{/css/admin-content.css?v=20261202-6}" rel="stylesheet"/>
 </head>
 
 <body class="gray-bg">
@@ -20,8 +21,8 @@
                         <h5>欢迎使用学习平台管理后台</h5>
                     </div>
                     <div class="ibox-content">
-                        <p>左侧「学习管理」维护课程、社区、短视频和运营内容；「积分商城」维护商品与兑换记录；「系统管理」管理账号、角色和通知公告。</p>
-                        <p class="text-muted" style="margin-bottom:0;">建议顺序：先建课程类别和课程，再维护章节与视频，最后发布社区内容和商城商品。</p>
+                        <p>上方「学习管理」维护课程、社区、短视频和运营内容；「课程商城」查看课程订单与收益流水；「系统管理」管理账号、角色和通知公告。</p>
+                        <p class="text-muted" style="margin-bottom:0;">建议顺序：先建课程类别和课程，再维护章节与视频，审核通过后处理课程订单。</p>
                     </div>
                 </div>
             </div>
@@ -83,8 +84,9 @@
                         <a th:href="@{/community/topic}" class="btn btn-white btn-sm">话题</a>
                         <a th:href="@{/community/sensitive-word}" class="btn btn-white btn-sm">违禁词</a>
                         <a th:href="@{/user/agreement}" class="btn btn-white btn-sm">协议管理</a>
-                        <a th:href="@{/shop/product}" class="btn btn-white btn-sm">商城商品</a>
-                        <a th:href="@{/shop/order}" class="btn btn-white btn-sm">兑换记录</a>
+                        <a th:href="@{/course/audit}" class="btn btn-white btn-sm">课程审核</a>
+                        <a th:href="@{/mall/courseorder}" class="btn btn-white btn-sm">课程订单</a>
+                        <a th:href="@{/mall/flow}" class="btn btn-white btn-sm">收益流水</a>
                     </div>
                 </div>
             </div>
@@ -95,7 +97,7 @@
         // 首页卡片跳转时交给父窗口的页签逻辑处理，避免把“首页”iframe 本身导航走
         function openAdminTab(url) {
             try {
-                var link = window.parent.document.querySelector('#side-menu a[href$="' + url + '"]');
+                var link = window.parent.document.querySelector('#topMenu a[href$="' + url + '"], #side-menu a[href$="' + url + '"]');
                 if (link) {
                     link.click();
                     return false;

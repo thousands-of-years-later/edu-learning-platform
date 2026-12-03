@@ -2,6 +2,91 @@
 <html lang="zh" xmlns:th="http://www.thymeleaf.org" xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
 <head>
 	<th:block th:include="include :: header('课程列表')" />
+	<style>
+		.course-expand-icon {
+			display: inline-block;
+			width: 12px;
+			margin-right: 4px;
+			color: #94a3b8;
+			transition: transform .15s ease, color .15s ease;
+		}
+		.course-expand-icon.open {
+			color: #2563eb;
+			transform: rotate(90deg);
+		}
+		.course-name-cell {
+			cursor: pointer;
+		}
+		.course-catalog-row > td {
+			padding: 0 !important;
+			background: #f8fafc !important;
+			border-top: 0 !important;
+		}
+		.course-catalog-panel {
+			padding: 14px 18px 16px 46px;
+			border-left: 3px solid #2563eb;
+		}
+		.course-catalog-head {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 13px;
+			font-weight: 600;
+			color: #1f2937;
+		}
+		.course-catalog-head .fa {
+			color: #2563eb;
+		}
+		.course-catalog-summary {
+			margin-left: auto;
+			font-size: 12px;
+			font-weight: 400;
+			color: #94a3b8;
+		}
+		.course-catalog-chapter {
+			margin-top: 12px;
+		}
+		.course-catalog-chapter-title {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 13px;
+			font-weight: 600;
+			color: #374151;
+		}
+		.course-catalog-chapter-title .fa {
+			color: #f59e0b;
+		}
+		.course-catalog-count {
+			font-size: 12px;
+			font-weight: 400;
+			color: #94a3b8;
+		}
+		.course-catalog-video {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			margin: 6px 0 0 22px;
+			font-size: 13px;
+			color: #4b5563;
+		}
+		.course-catalog-video .fa {
+			color: #60a5fa;
+		}
+		.course-catalog-duration {
+			font-size: 12px;
+			color: #94a3b8;
+		}
+		.course-catalog-empty {
+			margin: 6px 0 0 22px;
+			font-size: 12px;
+			color: #9ca3af;
+		}
+		.course-catalog-loading {
+			font-size: 13px;
+			color: #6b7280;
+		}
+	</style>
 </head>
 <body class="gray-bg">
 	<div class="container-div">
@@ -92,6 +177,124 @@
 			$.modal.openTab("课程评价", ctx + "course/rating/view?courseId=" + courseId);
 		}
 
+		/* 行内目录：课程行下方展开章节 / 小节，不再跳转目录页 */
+		var catalogRequestSeq = 0;
+
+		function catalogDuration(value) {
+			if (!value) {
+				return '';
+			}
+			var m = Math.floor(value / 60);
+			var s = value % 60;
+			return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
+		}
+
+		function catalogVideoHtml(video) {
+			var html = '<div class="course-catalog-video">'
+				+ '<i class="fa fa-play-circle-o"></i>'
+				+ '<span>' + $.common.escapeHtml(video.name) + '</span>';
+			if (video.duration) {
+				html += '<span class="course-catalog-duration">' + catalogDuration(video.duration) + '</span>';
+			}
+			return html + '</div>';
+		}
+
+		function courseCatalogHtml(rows, courseId) {
+			var chapters = [];
+			var videos = [];
+			$.each(rows || [], function(i, node) {
+				if (node.type === 'chapter') {
+					chapters.push(node);
+				} else if (node.type === 'video') {
+					videos.push(node);
+				}
+			});
+			chapters.sort(function(a, b) { return (a.orderNum || 0) - (b.orderNum || 0); });
+			videos.sort(function(a, b) { return (a.orderNum || 0) - (b.orderNum || 0); });
+
+			var html = '<div class="course-catalog-panel">'
+				+ '<div class="course-catalog-head"><i class="fa fa-sitemap"></i><span>课程目录</span>'
+				+ '<span class="course-catalog-summary">' + chapters.length + ' 个章节 · ' + videos.length + ' 个小节</span></div>';
+
+			if (!chapters.length && !videos.length) {
+				return html + '<div class="course-catalog-empty">该课程还没有章节和小节</div></div>';
+			}
+
+			$.each(chapters, function(i, chapter) {
+				var chapterVideos = $.grep(videos, function(video) {
+					return String(video.parentId) === String(chapter.id);
+				});
+				html += '<div class="course-catalog-chapter">'
+					+ '<div class="course-catalog-chapter-title">'
+					+ '<i class="fa fa-folder-open-o"></i>'
+					+ '<span>' + $.common.escapeHtml(chapter.name) + '</span>'
+					+ '<span class="course-catalog-count">' + chapterVideos.length + ' 小节</span>'
+					+ '</div>';
+				if (chapterVideos.length) {
+					$.each(chapterVideos, function(j, video) {
+						html += catalogVideoHtml(video);
+					});
+				} else {
+					html += '<div class="course-catalog-empty">本章节暂无小节</div>';
+				}
+				html += '</div>';
+			});
+
+			var looseVideos = $.grep(videos, function(video) {
+				return String(video.parentId) === 'c' + courseId || String(video.parentId) === '0';
+			});
+			if (looseVideos.length) {
+				html += '<div class="course-catalog-chapter">'
+					+ '<div class="course-catalog-chapter-title"><i class="fa fa-folder-o"></i><span>未分章小节</span>'
+					+ '<span class="course-catalog-count">' + looseVideos.length + ' 小节</span></div>';
+				$.each(looseVideos, function(i, video) {
+					html += catalogVideoHtml(video);
+				});
+				html += '</div>';
+			}
+			return html + '</div>';
+		}
+
+		function toggleCourseCatalog($row, courseId) {
+			var $detail = $row.next('tr.course-catalog-row');
+			if ($detail.length) {
+				catalogRequestSeq++;
+				$detail.remove();
+				$row.find('.course-expand-icon').removeClass('open');
+				return;
+			}
+
+			$('.course-catalog-row').remove();
+			$('.course-expand-icon').removeClass('open');
+
+			var colspan = $row.children('td').length || 12;
+			var $loading = $('<tr class="course-catalog-row"><td colspan="' + colspan + '">'
+				+ '<div class="course-catalog-panel course-catalog-loading"><i class="fa fa-spinner fa-spin"></i> 正在加载课程目录...</div>'
+				+ '</td></tr>');
+			$row.after($loading);
+			$row.find('.course-expand-icon').addClass('open');
+
+			var seq = ++catalogRequestSeq;
+			$.post(ctx + "course/catalog/list", { courseId: courseId }, function(rows) {
+				if (seq !== catalogRequestSeq) {
+					return;
+				}
+				var $current = $row.next('tr.course-catalog-row');
+				if (!$current.length) {
+					return;
+				}
+				$current.find('td').html(courseCatalogHtml(rows, courseId));
+			}, "json").fail(function() {
+				if (seq !== catalogRequestSeq) {
+					return;
+				}
+				var $current = $row.next('tr.course-catalog-row');
+				if ($current.length) {
+					$current.find('td').html('<div class="course-catalog-panel course-catalog-empty">目录加载失败，请稍后重试</div>');
+				}
+			});
+		}
+
 		$(function() {
 		    $('.course-price-tabs a').on('click', function () {
 		        $('.course-price-tabs li').removeClass('active');
@@ -127,7 +330,11 @@
 		        {
 		            field: 'courseName',
 		            title: '课程名称',
-		            sortable: true
+		            sortable: true,
+		            formatter: function(value, row, index) {
+		                return '<i class="fa fa-caret-right course-expand-icon"></i>'
+		                    + '<span class="course-name-cell">' + $.common.escapeHtml(value) + '</span>';
+		            }
 		        },
 		        {
 		            field: 'categoryName',
@@ -200,6 +407,20 @@
 		        }]
 		    };
 		    $.table.init(options);
+
+		    /* 点击课程行：在当前行下方展开目录；点到操作按钮、复选框等不处理 */
+		    $(document).on('click', '#bootstrap-table tbody tr[data-index]', function(e) {
+		        if ($(e.target).closest('a, button, input, select, textarea, label').length) {
+		            return;
+		        }
+		        var index = parseInt($(this).attr('data-index'), 10);
+		        var rows = $('#bootstrap-table').bootstrapTable('getData');
+		        var row = rows && rows[index];
+		        if (!row || !row.courseId) {
+		            return;
+		        }
+		        toggleCourseCatalog($(this), row.courseId);
+		    });
 		});
 	</script>
 </body>

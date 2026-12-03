@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <title>创作者中心 - 学习平台</title>
+    <link rel="shortcut icon" href="favicon.ico">
+    <link th:href="@{/css/bootstrap.min.css}" rel="stylesheet"/>
+    <link th:href="@{/css/font-awesome.min.css}" rel="stylesheet"/>
+    <link th:href="@{/css/animate.min.css}" rel="stylesheet"/>
+    <link th:href="@{/css/style.min.css}" rel="stylesheet"/>
+    <link th:href="@{/css/admin-content.css?v=20261202-6}" rel="stylesheet"/>
+</head>
+<body class="gray-bg">
+    <div class="wrapper wrapper-content creator-home">
+        <div class="ibox float-e-margins">
+            <div class="ibox-content creator-welcome">
+                <div>
+                    <h2>创作者中心</h2>
+                    <p class="text-muted" style="margin-bottom:0;">
+                        欢迎，[[${#strings.defaultString(user.userName, user.loginName)}]]。在这里管理你的课程、学习记录和卖课收益。
+                    </p>
+                </div>
+                <a th:href="@{/course/course/add}" class="btn btn-primary btn-sm">
+                    <i class="fa fa-plus"></i> 新建课程
+                </a>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-sm-6 col-md-3">
+                <a th:href="@{/course/course}" class="creator-card">
+                    <i class="fa fa-book"></i>
+                    <h4>我的课程</h4>
+                    <p>上传、编辑和维护自己的课程</p>
+                </a>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <a th:href="@{/creator/learning}" class="creator-card">
+                    <i class="fa fa-graduation-cap"></i>
+                    <h4>我的学习</h4>
+                    <p>查看已购买和已加入的课程</p>
+                </a>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <a th:href="@{/creator/order}" class="creator-card">
+                    <i class="fa fa-file-text-o"></i>
+                    <h4>我的订单</h4>
+                    <p>查看购买课程的订单记录</p>
+                </a>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <a th:href="@{/creator/income}" class="creator-card">
+                    <i class="fa fa-money"></i>
+                    <h4>我的收益</h4>
+                    <p>查看卖课收入和资金流水</p>
+                </a>
+            </div>
+        </div>
+
+        <div class="ibox float-e-margins">
+            <div class="ibox-title">
+                <h5>发布课程流程</h5>
+            </div>
+            <div class="ibox-content creator-steps">
+                <div><span>1</span><strong>创建课程</strong><small>填写课程名称、类别、售价和封面</small></div>
+                <div><span>2</span><strong>维护内容</strong><small>添加章节和小节视频</small></div>
+                <div><span>3</span><strong>等待审核</strong><small>管理员审核通过后上架</small></div>
+                <div><span>4</span><strong>获得收益</strong><small>其他用户购买后进入收益账户</small></div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .creator-home .creator-welcome {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 24px 26px;
+            border-radius: 10px;
+        }
+        .creator-home .creator-welcome h2 { margin: 0 0 8px; color: #1f2937; }
+        .creator-home .creator-card {
+            display: block;
+            min-height: 150px;
+            margin-bottom: 20px;
+            padding: 22px;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            color: #1f2937;
+            text-decoration: none;
+            transition: all .18s;
+        }
+        .creator-home .creator-card:hover {
+            border-color: #bfdbfe;
+            box-shadow: 0 8px 22px rgba(37, 99, 235, .12);
+            transform: translateY(-2px);
+            text-decoration: none;
+        }
+        .creator-home .creator-card i {
+            display: inline-flex;
+            width: 42px;
+            height: 42px;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 14px;
+            border-radius: 10px;
+            background: #eff6ff;
+            color: #2563eb;
+            font-size: 20px;
+        }
+        .creator-home .creator-card h4 { margin: 0 0 6px; font-size: 16px; }
+        .creator-home .creator-card p { margin: 0; color: #6b7280; font-size: 13px; }
+        .creator-home .creator-steps {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+        }
+        .creator-home .creator-steps > div {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding: 14px;
+            border: 1px solid #eef2f7;
+            border-radius: 8px;
+            background: #fafcff;
+        }
+        .creator-home .creator-steps span {
+            display: inline-flex;
+            width: 24px;
+            height: 24px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: #2563eb;
+            color: #fff;
+            font-size: 12px;
+        }
+        .creator-home .creator-steps small { color: #6b7280; }
+        @media (max-width: 768px) {
+            .creator-home .creator-welcome { align-items: flex-start; flex-direction: column; }
+            .creator-home .creator-steps { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+
+    <script>
+        // 首页卡片交给父窗口的页签逻辑打开，不要把“首页”iframe 导航走
+        function openCreatorTab(url) {
+            try {
+                var link = window.parent.document.querySelector('#topMenu a[href$="' + url + '"], #side-menu a[href$="' + url + '"]');
+                if (link) {
+                    link.click();
+                    return false;
+                }
+                window.parent.location.hash = '#' + url;
+            } catch (e) {
+                window.location.href = url;
+            }
+            return false;
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            var links = document.querySelectorAll('.creator-home a[href]');
+            for (var i = 0; i < links.length; i++) {
+                (function (a) {
+                    var href = a.getAttribute('href');
+                    if (href && href.charAt(0) === '/' && !a.target) {
+                        a.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            openCreatorTab(href);
+                        });
+                    }
+                })(links[i]);
+            }
+        });
+    </script>
+</body>
+</html>

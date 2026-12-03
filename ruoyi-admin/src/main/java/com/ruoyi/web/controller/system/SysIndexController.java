@@ -20,6 +20,7 @@ import com.ruoyi.common.core.domain.entity.SysMenu;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.utils.CookieUtils;
+import com.ruoyi.common.utils.ShiroUtils;
 import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.ServletUtils;
 import com.ruoyi.common.utils.StringUtils;
@@ -138,6 +139,12 @@ public class SysIndexController extends BaseController
     @GetMapping("/system/main")
     public String main(ModelMap mmap)
     {
+        // 普通用户没有平台管理权限，首页展示创作者工作台，避免看到管理后台入口
+        if (!ShiroUtils.isAdmin())
+        {
+            mmap.put("user", getSysUser());
+            return "creator/main";
+        }
         mmap.put("version", RuoYiConfig.getVersion());
         return "main";
     }

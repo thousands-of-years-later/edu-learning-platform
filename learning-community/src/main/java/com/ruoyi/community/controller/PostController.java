@@ -126,10 +126,10 @@ public class PostController extends BaseController
      */
     @RequiresPermissions("community:post:audit")
     @GetMapping("/audit")
-    public String audit(ModelMap mmap)
+    public String audit()
     {
-        mmap.put("categories", selectArticleCategories());
-        return prefix + "/audit";
+        // 帖子审核已并入统一审核中心；旧入口保留跳转，避免书签落到过期页面
+        return "redirect:/audit?itemType=post";
     }
 
     /**

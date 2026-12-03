@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.community.mapper.AuditMapper">
+
+	<!--
+	  课程与帖子统一审核列表。
+	  课程 audit_status 直接使用 PENDING/APPROVED/REJECTED；
+	  帖子原始 status 0/3/4 在这里统一映射成同一套审核状态，
+	  草稿(1)和下架(2)不属于审核队列，不进入列表。
+	-->
+	<select id="selectAuditList" parameterType="AuditItem" resultType="AuditItem">
+		SELECT t.item_type AS itemType, t.item_id AS itemId, t.title AS title,
+		       t.category_name AS categoryName, t.author_name AS authorName,
+		       t.audit_status AS auditStatus, t.audit_by AS auditBy,
+		       t.audit_time AS auditTime, t.submit_time AS submitTime,
+		       t.audit_remark AS auditRemark, t.price AS price,
+		       t.is_featured AS isFeatured
+		  FROM (
+			SELECT 'course' AS item_type,
+			       c.course_id AS item_id,
+			       c.course_name AS title,
+			       cat.category_name AS category_name,
+			       (SELECT u.user_name FROM sys_user u WHERE u.user_id = c.author_id) AS author_name,
+			       c.audit_status AS audit_status,
+			       c.audit_by AS audit_by,
+			       c.audit_time AS audit_time,
+			       c.create_time AS submit_time,
+			       c.audit_remark AS audit_remark,
+			       c.price AS price,
+			       NULL AS is_featured
+			  FROM learning_course c
+			  LEFT JOIN learning_category cat ON cat.category_id = c.category_id AND cat.del_flag = '0'
+			 WHERE c.del_flag = '0'
+
+			UNION ALL
+
+			SELECT 'post' AS item_type,
+			       p.post_id AS item_id,
+			       p.post_title AS title,
+			       (SELECT c.category_name FROM learning_category c
+			         WHERE c.category_id = p.category_id AND c.del_flag = '0') AS category_name,
+			       (SELECT u.user_name FROM sys_user u WHERE u.user_id = p.user_id) AS author_name,
+			       CASE p.status
+			         WHEN '3' THEN 'PENDING'
+			         WHEN '0' THEN 'APPROVED'
+			         WHEN '4' THEN 'REJECTED'
+			         ELSE p.status
+			       END AS audit_status,
+			       p.update_by AS audit_by,
+			       p.update_time AS audit_time,
+			       p.create_time AS submit_time,
+			       p.audit_remark AS audit_remark,
+			       NULL AS price,
+			       p.is_featured AS is_featured
+			  FROM learning_post p
+			 WHERE p.del_flag = '0'
+			   AND p.status IN ('0', '3', '4')
+		  ) t
+		<where>
+			<if test="itemType != null and itemType != ''">
+				AND t.item_type = #{itemType}
+			</if>
+			<if test="auditStatus != null and auditStatus != ''">
+				AND t.audit_status = #{auditStatus}
+			</if>
+			<if test="keyword != null and keyword != ''">
+				AND t.title LIKE concat('%', #{keyword}, '%')
+			</if>
+		</where>
+		ORDER BY t.submit_time DESC, t.item_id DESC
+	</select>
+</mapper>

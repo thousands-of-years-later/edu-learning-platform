@@ -31,7 +31,8 @@ public class CourseAuditController extends BaseController
     @GetMapping()
     public String audit()
     {
-        return "course/audit/audit";
+        // 课程审核已并入统一审核中心；旧入口保留跳转，避免书签落到过期页面
+        return "redirect:/audit";
     }
 
     @RequiresPermissions("course:audit:list")

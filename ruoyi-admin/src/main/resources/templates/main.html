@@ -53,9 +53,9 @@
                 <div class="ibox float-e-margins">
                     <div class="ibox-content">
                         <h1 class="no-margins"><i class="fa fa-check-square-o text-warning"></i></h1>
-                        <h4>帖子审核</h4>
-                        <small>待审核与驳回内容</small>
-                        <div class="m-t-sm"><a th:href="@{/community/post/audit}" class="btn btn-primary btn-xs">进入</a></div>
+                        <h4>内容审核</h4>
+                        <small>课程与帖子待审核内容</small>
+                        <div class="m-t-sm"><a th:href="@{/audit(auditStatus='PENDING')}" class="btn btn-primary btn-xs">进入</a></div>
                     </div>
                 </div>
             </div>
@@ -84,7 +84,7 @@
                         <a th:href="@{/community/topic}" class="btn btn-white btn-sm">话题</a>
                         <a th:href="@{/community/sensitive-word}" class="btn btn-white btn-sm">违禁词</a>
                         <a th:href="@{/user/agreement}" class="btn btn-white btn-sm">协议管理</a>
-                        <a th:href="@{/course/audit}" class="btn btn-white btn-sm">课程审核</a>
+                        <a th:href="@{/audit}" class="btn btn-white btn-sm">审核</a>
                         <a th:href="@{/mall/courseorder}" class="btn btn-white btn-sm">课程订单</a>
                         <a th:href="@{/mall/flow}" class="btn btn-white btn-sm">收益流水</a>
                     </div>

@@ -121,6 +121,7 @@ public class CourseChapterController extends BaseController
     public AjaxResult remove(String ids)
     {
         Long[] chapterIds = com.ruoyi.common.core.text.Convert.toLongArray(ids);
+        java.util.Set<Long> courseIds = new java.util.LinkedHashSet<>();
         if (chapterIds != null)
         {
             for (Long chapterId : chapterIds)
@@ -129,9 +130,22 @@ public class CourseChapterController extends BaseController
                 {
                     return error("无权操作该课程章节");
                 }
+                CourseChapter chapter = courseChapterService.selectChapterById(chapterId);
+                if (chapter != null)
+                {
+                    courseIds.add(chapter.getCourseId());
+                }
             }
         }
-        return toAjax(courseChapterService.deleteChapterByIds(ids));
+        int rows = courseChapterService.deleteChapterByIds(ids);
+        if (rows > 0)
+        {
+            for (Long courseId : courseIds)
+            {
+                courseService.markPending(courseId);
+            }
+        }
+        return toAjax(rows);
     }
 
     @RequiresPermissions("course:course:add")
@@ -146,7 +160,7 @@ public class CourseChapterController extends BaseController
         }
         chapter.setCreateBy(getLoginName());
         int rows = courseChapterService.insertChapter(chapter);
-        if (rows > 0 && !ShiroUtils.isAdmin())
+        if (rows > 0)
         {
             courseService.markPending(chapter.getCourseId());
         }
@@ -166,7 +180,7 @@ public class CourseChapterController extends BaseController
         chapter.setUpdateBy(getLoginName());
         CourseChapter old = courseChapterService.selectChapterById(chapter.getChapterId());
         int rows = courseChapterService.updateChapter(chapter);
-        if (rows > 0 && old != null && !ShiroUtils.isAdmin())
+        if (rows > 0 && old != null)
         {
             courseService.markPending(old.getCourseId());
         }

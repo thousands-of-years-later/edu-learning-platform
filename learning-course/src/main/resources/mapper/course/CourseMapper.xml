@@ -58,7 +58,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 				AND c.course_name like concat('%', #{courseName}, '%')
 			</if>
 			<if test="categoryId != null">
-				AND c.category_id = #{categoryId}
+				AND c.category_id IN (
+					WITH RECURSIVE cat_tree AS (
+						SELECT category_id FROM learning_category
+						 WHERE category_id = #{categoryId} AND del_flag = '0'
+						UNION ALL
+						SELECT cc.category_id FROM learning_category cc
+						  JOIN cat_tree ct ON cc.parent_id = ct.category_id
+						 WHERE cc.del_flag = '0'
+					)
+					SELECT category_id FROM cat_tree
+				)
 			</if>
 			<if test="status != null and status != ''">
 				AND c.status = #{status}
@@ -154,10 +164,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
  			<if test="coverUrl != null">cover_url = #{coverUrl},</if>
  			<if test="intro != null">intro = #{intro},</if>
  			<if test="price != null">price = #{price},</if>
- 			<if test="auditStatus != null and auditStatus != ''">audit_status = #{auditStatus},</if>
- 			<if test="auditRemark != null">audit_remark = #{auditRemark},</if>
- 			<if test="auditBy != null">audit_by = #{auditBy},</if>
- 			<if test="auditTime != null">audit_time = #{auditTime},</if>
+ 			<if test="auditStatus != null and auditStatus != ''">
+ 				audit_status = #{auditStatus},
+ 				audit_remark = #{auditRemark,jdbcType=VARCHAR},
+ 				audit_by = #{auditBy,jdbcType=VARCHAR},
+ 				audit_time = #{auditTime,jdbcType=TIMESTAMP},
+ 			</if>
  			<if test="status != null and status != ''">status = #{status},</if>
  			<if test="remark != null">remark = #{remark},</if>
  			<if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>

@@ -109,7 +109,7 @@
 							<li>
 								类别：<select name="categoryId">
 									<option value="">所有</option>
-									<option th:each="c : ${categories}" th:text="${c.categoryName}" th:value="${c.categoryId}"></option>
+									<option th:each="c : ${categories}" th:text="${c.levelName + ' · ' + c.categoryName}" th:value="${c.categoryId}"></option>
 								</select>
 							</li>
 							<li>
@@ -154,7 +154,7 @@
 	<script th:inline="javascript">
 		var editFlag = /*[[${@permission.hasPermi('course:course:edit')}]]*/ "";
 		var removeFlag = /*[[${@permission.hasPermi('course:course:remove')}]]*/ "";
-		var adminFlag = /*[[${@permission.hasPermi('course:course:export')}]]*/ "";
+		var adminFlag = /*[[${@permission.isPermitted('course:course:export')}]]*/ false;
 		var datas = /*[[${@dict.getType('sys_normal_disable')}]]*/ [];
 		var prefix = ctx + "course/course";
 

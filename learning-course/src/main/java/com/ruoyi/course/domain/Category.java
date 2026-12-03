@@ -40,6 +40,14 @@ public class Category extends BaseEntity
     @Excel(name = "类别类型", dictType = "sys_category_type")
     private String categoryType;
 
+    /** 父级类别ID，0 表示一级类别 */
+    @Excel(name = "父级ID", cellType = ColumnType.NUMERIC)
+    private Long parentId;
+
+    /** 层级：1一级 2二级 3三级 */
+    @Excel(name = "层级", readConverterExp = "1=一级,2=二级,3=三级")
+    private Integer level;
+
     /** 显示顺序 */
     @Excel(name = "显示顺序", cellType = ColumnType.NUMERIC)
     private Integer orderNum;
@@ -85,6 +93,46 @@ public class Category extends BaseEntity
         this.categoryType = categoryType;
     }
 
+    public Long getParentId()
+    {
+        return parentId;
+    }
+
+    public void setParentId(Long parentId)
+    {
+        this.parentId = parentId;
+    }
+
+    public Integer getLevel()
+    {
+        return level;
+    }
+
+    public void setLevel(Integer level)
+    {
+        this.level = level;
+    }
+
+    /** 页面下拉展示用的层级名称，不参与持久化 */
+    public String getLevelName()
+    {
+        if (level == null)
+        {
+            return "";
+        }
+        switch (level)
+        {
+            case 1:
+                return "一级";
+            case 2:
+                return "二级";
+            case 3:
+                return "三级";
+            default:
+                return "";
+        }
+    }
+
     public Integer getOrderNum()
     {
         return orderNum;
@@ -122,6 +170,8 @@ public class Category extends BaseEntity
             .append("categoryId", getCategoryId())
             .append("categoryName", getCategoryName())
             .append("categoryType", getCategoryType())
+            .append("parentId", getParentId())
+            .append("level", getLevel())
             .append("orderNum", getOrderNum())
             .append("status", getStatus())
             .append("delFlag", getDelFlag())

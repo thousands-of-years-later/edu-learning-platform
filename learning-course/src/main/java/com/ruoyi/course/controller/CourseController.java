@@ -77,7 +77,7 @@ public class CourseController extends BaseController
     @GetMapping("/add")
     public String add(ModelMap mmap)
     {
-        mmap.put("categories", selectCourseCategories());
+        mmap.put("categories", selectCourseLeafCategories());
         return prefix + "/add";
     }
 
@@ -91,7 +91,7 @@ public class CourseController extends BaseController
             return "redirect:/course/course";
         }
         mmap.put("course", course);
-        mmap.put("categories", selectCourseCategories());
+        mmap.put("categories", selectCourseLeafCategories());
         return prefix + "/edit";
     }
 
@@ -182,14 +182,12 @@ public class CourseController extends BaseController
         {
             return error("修改课程'" + course.getCourseName() + "'失败，课程名称已存在");
         }
-        // 普通用户修改后需要重新审核；管理员直接生效
-        if (!isAdmin())
-        {
-            course.setAuditStatus(Course.AUDIT_PENDING);
-            course.setAuditRemark(null);
-            course.setAuditBy(null);
-            course.setAuditTime(null);
-        }
+        // 课程审核全部走人工：无论谁修改（包括管理员），都回到待审核状态，
+        // 必须由课程审核页再次通过后才会重新出现在前台。
+        course.setAuditStatus(Course.AUDIT_PENDING);
+        course.setAuditRemark(null);
+        course.setAuditBy(null);
+        course.setAuditTime(null);
         course.setUpdateBy(getLoginName());
         return toAjax(courseService.updateCourse(course));
     }
@@ -202,13 +200,27 @@ public class CourseController extends BaseController
     }
 
     /**
-     * 课程表单的类别下拉：只取课程模块下状态正常的类别
+     * 课程列表的类别筛选：保留完整层级，选中一级/二级时由服务层展开子树
      */
     private List<Category> selectCourseCategories()
     {
         Category category = new Category();
         category.setCategoryType(Category.TYPE_COURSE);
         category.setStatus("0");
+        return categoryService.selectCategoryList(category);
+    }
+
+    /**
+     * 课程表单的类别下拉：只取课程模块下状态正常的三级叶子
+     *
+     * 一级/二级只做目录导航，课程必须挂到三级，避免课程绑在中间节点上导致目录统计重复。
+     */
+    private List<Category> selectCourseLeafCategories()
+    {
+        Category category = new Category();
+        category.setCategoryType(Category.TYPE_COURSE);
+        category.setStatus("0");
+        category.setLevel(3);
         return categoryService.selectCategoryList(category);
     }
 }

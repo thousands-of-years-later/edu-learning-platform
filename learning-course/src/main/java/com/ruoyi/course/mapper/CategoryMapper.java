@@ -1,6 +1,7 @@
 package com.ruoyi.course.mapper;
 
 import java.util.List;
+import org.apache.ibatis.annotations.Param;
 import com.ruoyi.course.domain.Category;
 
 /**
@@ -57,6 +58,23 @@ public interface CategoryMapper
      * @return 结果
      */
     public int deleteCategoryByIds(Long[] categoryIds);
+
+    /**
+     * 统计当前类别下未删除的子类别数量
+     *
+     * @param categoryId 类别ID
+     * @param categoryType 类别类型
+     * @return 子类别数量
+     */
+    public int countChildren(@Param("categoryId") Long categoryId, @Param("categoryType") String categoryType);
+
+    /**
+     * 查询当前类别及全部下级类别ID（用于按一级/二级目录筛选课程）
+     *
+     * @param categoryId 类别ID
+     * @return 类别ID集合
+     */
+    public List<Long> selectCategoryAndDescendantIds(Long categoryId);
 
     /**
      * 统计某社区类别下未删除的帖子数量（含草稿与已下架）

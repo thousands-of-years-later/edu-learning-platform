@@ -21,6 +21,12 @@ public class CategorySummary implements Serializable
     /** 类别名称 */
     private String categoryName;
 
+    /** 父级类别ID，0 表示一级 */
+    private Long parentId;
+
+    /** 层级：1一级 2二级 3三级 */
+    private Integer level;
+
     public Long getCategoryId()
     {
         return categoryId;
@@ -39,5 +45,25 @@ public class CategorySummary implements Serializable
     public void setCategoryName(String categoryName)
     {
         this.categoryName = categoryName;
+    }
+
+    public Long getParentId()
+    {
+        return parentId;
+    }
+
+    public void setParentId(Long parentId)
+    {
+        this.parentId = parentId;
+    }
+
+    public Integer getLevel()
+    {
+        return level;
+    }
+
+    public void setLevel(Integer level)
+    {
+        this.level = level;
     }
 }

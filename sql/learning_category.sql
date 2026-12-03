@@ -30,6 +30,8 @@ create table if not exists learning_category (
   category_id     bigint(20)      not null auto_increment    comment '类别ID',
   category_name   varchar(50)     not null                   comment '类别名称',
   category_type   varchar(20)     not null                   comment '类别类型（course课程 article社区文章）',
+  parent_id       bigint(20)      not null default 0         comment '父级类别ID，0为一级',
+  level           tinyint(4)      not null default 1         comment '层级：1一级 2二级 3三级',
   order_num       int(4)          default 0                  comment '显示顺序',
   status          char(1)         default '0'                comment '状态（0正常 1停用）',
   del_flag        char(1)         default '0'                comment '删除标志（0代表存在 2代表删除）',
@@ -39,7 +41,8 @@ create table if not exists learning_category (
   update_time     datetime                                   comment '更新时间',
   remark          varchar(500)    default null               comment '备注',
   primary key (category_id),
-  key idx_category_type (category_type, del_flag)
+  key idx_category_type (category_type, del_flag),
+  key idx_category_parent (category_type, parent_id, del_flag)
 ) engine=innodb auto_increment=100 comment = '学习平台类别表';
 
 -- 关于唯一索引：与 learning_auth.sql 中 sys_user 的处理同理，这里【不建】

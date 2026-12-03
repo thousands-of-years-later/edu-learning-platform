@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
-import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.course.domain.Category;
@@ -55,12 +54,26 @@ public class CourseCategoryController extends BaseController
     }
 
     /**
-     * 新增课程类别页
+     * 新增课程类别页（从「新增子类」进入时带父级ID）
+     */
+    @RequiresPermissions("course:category:add")
+    @GetMapping("/add/{parentId}")
+    public String addChild(@PathVariable("parentId") Long parentId, ModelMap mmap)
+    {
+        mmap.put("parentId", parentId == null ? 0L : parentId);
+        mmap.put("categories", selectParentOptions());
+        return prefix + "/add";
+    }
+
+    /**
+     * 新增课程类别页（默认新增一级）
      */
     @RequiresPermissions("course:category:add")
     @GetMapping("/add")
-    public String add()
+    public String add(ModelMap mmap)
     {
+        mmap.put("parentId", 0L);
+        mmap.put("categories", selectParentOptions());
         return prefix + "/add";
     }
 
@@ -72,23 +85,43 @@ public class CourseCategoryController extends BaseController
     public String edit(@PathVariable("categoryId") Long categoryId, ModelMap mmap)
     {
         mmap.put("category", categoryService.selectCategoryById(categoryId));
+        mmap.put("categories", selectParentOptions());
         return prefix + "/edit";
     }
 
     /**
-     * 查询课程类别列表
-     *
-     * 按约定不加权限注解：课程/文章都要挂类别，普通用户需要能读到类别列表，
-     * 所以查询对所有登录用户开放，增删改仍受权限控制。
+     * 可选父级：只列一级、二级，三级下不能再建子类
      */
+    private List<Category> selectParentOptions()
+    {
+        Category query = new Category();
+        query.setCategoryType(CATEGORY_TYPE);
+        query.setStatus("0");
+        List<Category> all = categoryService.selectCategoryList(query);
+        List<Category> options = new java.util.ArrayList<>();
+        for (Category item : all)
+        {
+            if (item.getLevel() != null && item.getLevel() < 3)
+            {
+                options.add(item);
+            }
+        }
+        return options;
+    }
+
+    /**
+     * 查询课程类别列表（树形表格）
+     *
+     * 树形表格要求返回数组本身，不能套 {total,rows}，否则 bootstrap-tree-table
+     * 会把整个响应对象当成一行数据解析并报 parentId 为空。
+     */
+    @RequiresPermissions("course:category:view")
     @PostMapping("/list")
     @ResponseBody
-    public TableDataInfo list(Category category)
+    public List<Category> list(Category category)
     {
-        startPage();
         category.setCategoryType(CATEGORY_TYPE);
-        List<Category> list = categoryService.selectCategoryList(category);
-        return getDataTable(list);
+        return categoryService.selectCategoryList(category);
     }
 
     @Log(title = "课程类别", businessType = BusinessType.EXPORT)

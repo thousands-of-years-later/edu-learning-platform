@@ -63,6 +63,11 @@ public class CategoryServiceImpl implements ICategoryService
         // 重名校验发生在 insert/update 之前，这里必须先归一化名称，
         // 否则 " java " 会因为带空白查不到同名记录而绕过校验
         category.setCategoryName(StringUtils.trim(category.getCategoryName()));
+        // 同名可以存在于不同父级下，因此唯一性按「类型 + 父级 + 名称」判断
+        if (category.getParentId() == null)
+        {
+            category.setParentId(0L);
+        }
         Long categoryId = StringUtils.isNull(category.getCategoryId()) ? -1L : category.getCategoryId();
         Category info = categoryMapper.checkCategoryNameUnique(category);
         if (StringUtils.isNotNull(info) && info.getCategoryId().longValue() != categoryId.longValue())
@@ -83,6 +88,7 @@ public class CategoryServiceImpl implements ICategoryService
     {
         // 去掉首尾空白，避免 " java " 与 "java" 被当成两个类别
         category.setCategoryName(trimCategoryName(category.getCategoryName()));
+        applyParent(category);
         return categoryMapper.insertCategory(category);
     }
 
@@ -106,6 +112,14 @@ public class CategoryServiceImpl implements ICategoryService
         {
             throw new ServiceException("不允许修改类别类型");
         }
+        Long newParentId = category.getParentId() == null ? 0L : category.getParentId();
+        Long oldParentId = old.getParentId() == null ? 0L : old.getParentId();
+        // 有子节点的类别如果改父级，子节点层级会整体漂移；三级结构下直接禁止，先处理子节点
+        if (!newParentId.equals(oldParentId) && categoryMapper.countChildren(category.getCategoryId(), category.getCategoryType()) > 0)
+        {
+            throw new ServiceException("该类别下还有子类别，请先删除或移走子类别后再调整父级");
+        }
+        applyParent(category);
         return categoryMapper.updateCategory(category);
     }
 
@@ -136,6 +150,10 @@ public class CategoryServiceImpl implements ICategoryService
             if (!StringUtils.equals(categoryType, category.getCategoryType()))
             {
                 throw new ServiceException(String.format("类别[%s]不属于当前模块，不能删除", category.getCategoryName()));
+            }
+            if (categoryMapper.countChildren(categoryId, categoryType) > 0)
+            {
+                throw new ServiceException(String.format("类别[%s]下还有子类别,不能删除", category.getCategoryName()));
             }
             if (countContentByCategoryId(categoryId, categoryType) > 0)
             {
@@ -168,6 +186,63 @@ public class CategoryServiceImpl implements ICategoryService
             return categoryMapper.countPostByCategoryId(categoryId);
         }
         return 0;
+    }
+
+    /**
+     * 根据父级计算层级，并校验层级上限与父子关系合法性
+     *
+     * 一级 parentId=0，二级 parentId=一级ID，三级 parentId=二级ID。
+     * 层级由服务端计算，不信任表单提交的 level，避免前端伪造出四级节点。
+     *
+     * @param category 类别信息
+     */
+    private void applyParent(Category category)
+    {
+        Long parentId = category.getParentId() == null ? 0L : category.getParentId();
+        category.setParentId(parentId);
+
+        if (parentId == 0L)
+        {
+            category.setLevel(1);
+            return;
+        }
+
+        if (category.getCategoryId() != null && parentId.equals(category.getCategoryId()))
+        {
+            throw new ServiceException("父级类别不能选择自己");
+        }
+
+        Category parent = categoryMapper.selectCategoryById(parentId);
+        if (StringUtils.isNull(parent))
+        {
+            throw new ServiceException("父级类别不存在或已被删除");
+        }
+        if (!StringUtils.equals(category.getCategoryType(), parent.getCategoryType()))
+        {
+            throw new ServiceException("父级类别不属于当前模块");
+        }
+        if (parent.getLevel() == null || parent.getLevel() >= 3)
+        {
+            throw new ServiceException("课程类别最多三级，三级类别下不能再建子类别");
+        }
+
+        // 防止把节点挂到自己的后代下面形成环
+        Long cursor = parent.getParentId();
+        while (cursor != null && cursor != 0L)
+        {
+            if (category.getCategoryId() != null && cursor.equals(category.getCategoryId()))
+            {
+                throw new ServiceException("父级类别不能选择自己的下级");
+            }
+            Category ancestor = categoryMapper.selectCategoryById(cursor);
+            if (StringUtils.isNull(ancestor))
+            {
+                break;
+            }
+            cursor = ancestor.getParentId();
+        }
+
+        category.setLevel(parent.getLevel() + 1);
     }
 
     /**

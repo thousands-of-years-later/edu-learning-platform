@@ -70,6 +70,8 @@ public class ApiV1CategoryController extends BaseController
             CategorySummary item = new CategorySummary();
             item.setCategoryId(category.getCategoryId());
             item.setCategoryName(category.getCategoryName());
+            item.setParentId(category.getParentId());
+            item.setLevel(category.getLevel());
             rows.add(item);
         }
         return getDataTable(rows);

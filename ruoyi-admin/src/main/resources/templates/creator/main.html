@@ -144,13 +144,16 @@
         }
     </style>
 
+    <th:block th:include="include :: footer" />
+
     <script>
         // 首页卡片交给父窗口的页签逻辑打开，不要把“首页”iframe 导航走
         function openCreatorTab(url) {
             try {
-                // 新增课程不是顶栏菜单项，直接交给父窗口的页签组件打开
-                if (url.indexOf('/course/course/add') === 0 && window.parent && window.parent.$ && window.parent.$.modal) {
-                    window.parent.$.modal.openTab('新增课程', url);
+                // 新增课程不是顶栏菜单项，交给当前 iframe 的页签组件打开
+                // 注意：必须在 iframe 内调用，createMenuItem 依赖 window.frameElement
+                if (url.indexOf('/course/course/add') === 0 && window.$ && window.$.modal) {
+                    window.$.modal.openTab('新增课程', url);
                     return false;
                 }
                 var link = window.parent.document.querySelector('#topMenu a[href$="' + url + '"], #side-menu a[href$="' + url + '"]');

@@ -74,6 +74,10 @@ public class CourseAuditController extends BaseController
         {
             throw new ServiceException("课程不存在或已被删除");
         }
+        if (!Course.AUDIT_PENDING.equals(course.getAuditStatus()))
+        {
+            return error("课程不在待审核状态，请刷新后重试");
+        }
         course.setAuditStatus(status);
         course.setAuditRemark(remark);
         course.setAuditBy(getLoginName());

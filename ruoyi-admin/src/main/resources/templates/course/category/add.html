@@ -9,6 +9,18 @@
 			<!-- categoryType 是服务端强制覆盖的，这里只为满足 @NotBlank 校验，提交什么值都不影响 -->
 			<input type="hidden" name="categoryType" value="course">
 			<div class="form-group">
+				<label class="col-sm-3 control-label">父级类别：</label>
+				<div class="col-sm-8">
+					<select class="form-control" name="parentId" id="parentId">
+						<option value="0" th:selected="${parentId == null or parentId == 0}">无（一级类别）</option>
+						<option th:each="c : ${categories}" th:value="${c.categoryId}"
+								th:text="${c.levelName + ' · ' + c.categoryName}"
+								th:selected="${parentId != null and parentId == c.categoryId}"></option>
+					</select>
+					<span class="help-block m-b-none">最多三级；一级/二级只做目录，课程挂到三级。</span>
+				</div>
+			</div>
+			<div class="form-group">
 				<label class="col-sm-3 control-label is-required">类别名称：</label>
 				<div class="col-sm-8">
 					<input class="form-control" type="text" name="categoryName" id="categoryName" required>
@@ -52,6 +64,9 @@
 		                data: {
 		                	"categoryName" : function() {
 		                        return $.common.trim($("#categoryName").val());
+		                    },
+		                	"parentId" : function() {
+		                        return $("#parentId").val() || 0;
 		                    }
 		                }
 		            }

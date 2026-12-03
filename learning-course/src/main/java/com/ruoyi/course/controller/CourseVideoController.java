@@ -134,6 +134,7 @@ public class CourseVideoController extends BaseController
     public AjaxResult remove(String ids)
     {
         Long[] videoIds = com.ruoyi.common.core.text.Convert.toLongArray(ids);
+        java.util.Set<Long> courseIds = new java.util.LinkedHashSet<>();
         if (videoIds != null)
         {
             for (Long videoId : videoIds)
@@ -142,9 +143,22 @@ public class CourseVideoController extends BaseController
                 {
                     return error("无权操作该课程视频");
                 }
+                CourseVideo video = courseVideoService.selectVideoById(videoId);
+                if (video != null)
+                {
+                    courseIds.add(video.getCourseId());
+                }
             }
         }
-        return toAjax(courseVideoService.deleteVideoByIds(ids));
+        int rows = courseVideoService.deleteVideoByIds(ids);
+        if (rows > 0)
+        {
+            for (Long courseId : courseIds)
+            {
+                courseService.markPending(courseId);
+            }
+        }
+        return toAjax(rows);
     }
 
     @RequiresPermissions("course:course:add")
@@ -165,7 +179,7 @@ public class CourseVideoController extends BaseController
             video.setDuration(detected);
         }
         int rows = courseVideoService.insertVideo(video);
-        if (rows > 0 && !ShiroUtils.isAdmin())
+        if (rows > 0)
         {
             courseService.markPending(video.getCourseId());
         }
@@ -191,7 +205,7 @@ public class CourseVideoController extends BaseController
         }
         CourseVideo old = courseVideoService.selectVideoById(video.getVideoId());
         int rows = courseVideoService.updateVideo(video);
-        if (rows > 0 && old != null && !ShiroUtils.isAdmin())
+        if (rows > 0 && old != null)
         {
             courseService.markPending(old.getCourseId());
         }

@@ -55,6 +55,9 @@ public class SysMenuServiceImpl implements ISysMenuService
         if (user.isAdmin())
         {
             menus = menuMapper.selectMenuNormalAll();
+            // 创作者中心只给普通用户；超管拥有全部菜单，不能把该入口带到管理员后台
+            menus.removeIf(menu -> "创作者中心".equals(menu.getMenuName())
+                    && Long.valueOf(0L).equals(menu.getParentId()));
         }
         else
         {

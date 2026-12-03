@@ -88,6 +88,11 @@ public class SysIndexController extends BaseController
                 }
             }
         }
+        // 创作者中心固定使用顶栏外壳；管理员仍按原有配置/旧布局
+        if (!ShiroUtils.isAdmin())
+        {
+            indexStyle = "topnav";
+        }
         String webIndex = "topnav".equalsIgnoreCase(indexStyle) ? "index-topnav" : "index";
         // CSRF Token
         request.getSession().setAttribute(ShiroConstants.CSRF_TOKEN, ServletUtils.generateToken());

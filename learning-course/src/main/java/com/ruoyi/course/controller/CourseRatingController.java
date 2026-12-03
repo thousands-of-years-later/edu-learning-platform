@@ -51,6 +51,10 @@ public class CourseRatingController extends BaseController
     @GetMapping("/view")
     public String view(Long courseId, ModelMap mmap)
     {
+        if (!ShiroUtils.isAdmin())
+        {
+            throw new ServiceException("只有管理员可以查看课程评价");
+        }
         mmap.put("courseId", courseId);
         if (courseId == null)
         {

@@ -50,6 +50,10 @@ public class CommentController extends BaseController
     @GetMapping("/view")
     public String view(String targetType, Long targetId, ModelMap mmap)
     {
+        if (!ShiroUtils.isAdmin())
+        {
+            throw new ServiceException("只有管理员可以查看评论管理");
+        }
         mmap.put("targetType", targetType);
         mmap.put("targetId", targetId);
 

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('我的订单')" />
+</head>
+<body class="gray-bg">
+	<div class="container-div">
+		<div class="col-sm-12 select-table table-striped">
+			<table id="bootstrap-table"></table>
+		</div>
+	</div>
+	<th:block th:include="include :: footer" />
+	<script th:inline="javascript">
+		var prefix = ctx + "creator/order";
+		$(function() {
+			$.table.init({
+				url: prefix + "/list",
+				modalName: "我的订单",
+				uniqueId: "orderId",
+				sortName: "orderId",
+				sortOrder: "desc",
+				columns: [
+					{ field: 'orderNo', title: '订单号' },
+					{ field: 'productName', title: '课程' },
+					{ field: 'sellerName', title: '卖家' },
+					{ field: 'payAmount', title: '金额', formatter: function(v) { return v == null ? '0.00' : Number(v).toFixed(2); } },
+					{ field: 'orderStatusText', title: '状态' },
+					{ field: 'createTime', title: '下单时间', sortable: true }
+				]
+			});
+		});
+	</script>
+</body>
+</html>

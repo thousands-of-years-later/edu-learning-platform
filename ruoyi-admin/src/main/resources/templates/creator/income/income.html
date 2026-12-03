@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('我的收益')" />
+</head>
+<body class="gray-bg">
+	<div class="container-div">
+		<div class="row" style="margin: 10px 0;">
+			<div class="col-sm-4">
+				<div class="ibox-content" style="border:1px solid #e6ebf2;border-radius:6px;padding:16px;">
+					<div class="text-muted">账户余额（元）</div>
+					<div style="font-size:28px;font-weight:600;" th:text="${account.balance}">0.00</div>
+				</div>
+			</div>
+			<div class="col-sm-4">
+				<div class="ibox-content" style="border:1px solid #e6ebf2;border-radius:6px;padding:16px;">
+					<div class="text-muted">累计卖课收入（元）</div>
+					<div style="font-size:28px;font-weight:600;" th:text="${account.totalIncome}">0.00</div>
+				</div>
+			</div>
+			<div class="col-sm-4">
+				<div class="ibox-content" style="border:1px solid #e6ebf2;border-radius:6px;padding:16px;">
+					<div class="text-muted">说明</div>
+					<div style="font-size:13px;color:#7b8794;">余额仅记录卖课收入，暂不能消费或提现。</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-sm-12 select-table table-striped">
+			<table id="bootstrap-table"></table>
+		</div>
+	</div>
+	<th:block th:include="include :: footer" />
+	<script th:inline="javascript">
+		var prefix = ctx + "creator/income";
+		$(function() {
+			$.table.init({
+				url: prefix + "/list",
+				modalName: "我的收益",
+				uniqueId: "flowId",
+				sortName: "flowId",
+				sortOrder: "desc",
+				columns: [
+					{ field: 'flowNo', title: '流水号' },
+					{ field: 'bizType', title: '类型', formatter: function(v) {
+						return v === 'COURSE_INCOME' ? '课程收入' : (v === 'COURSE_PURCHASE' ? '购买支出' : v);
+					}},
+					{ field: 'direction', title: '方向', formatter: function(v) { return v === 'IN' ? '收入' : '支出'; } },
+					{ field: 'amount', title: '金额', formatter: function(v) { return v == null ? '0.00' : Number(v).toFixed(2); } },
+					{ field: 'balanceAfter', title: '余额后' },
+					{ field: 'courseName', title: '课程' },
+					{ field: 'createTime', title: '时间', sortable: true }
+				]
+			});
+		});
+	</script>
+</body>
+</html>

@@ -222,6 +222,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		   and order_status in ('PAID','COMPLETED')
 	</select>
 
+	<select id="countPaidOrderByUserAndCourse" resultType="int">
+		select count(1)
+		  from learning_shop_order
+		 where user_id = #{userId}
+		   and product_source = 'COURSE'
+		   and product_id = #{courseId}
+		   and order_type = 'COURSE'
+		   and order_status in ('PAID','COMPLETED')
+	</select>
+
 	<!--
 	  级联清理：挂在被删课程上的点赞收藏（learning_interaction）与评论（learning_comment）。
 	  两张表都在 learning-interation 模块，本模块只依赖 ruoyi-common，反向注入会形成循环依赖，

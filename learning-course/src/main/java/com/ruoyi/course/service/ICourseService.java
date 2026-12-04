@@ -60,6 +60,9 @@ public interface ICourseService
     /** 免费课程加入 */
     public void joinFreeCourse(Long userId, Long courseId);
 
+    /** 退出课程：仅删选课关系；付费已购课程不允许退出 */
+    public void quitCourse(Long userId, Long courseId);
+
     /** 我的课程（已购/已加入） */
     public List<Course> selectMyCourses(Long userId);
 

@@ -113,6 +113,23 @@ public class ApiV1CourseController extends BaseController
     }
 
     /**
+     * 退出课程（幂等）。只删选课关系；付费已购课程不允许退出。
+     */
+    @PostMapping("/{courseId}/quit")
+    public AjaxResult quit(@PathVariable("courseId") String courseId)
+    {
+        Long id = Convert.toLong(courseId);
+        if (StringUtils.isNull(id))
+        {
+            return AjaxResult.error("课程ID不合法");
+        }
+        courseService.quitCourse(ApiContext.getUserId(), id);
+        AjaxResult ajax = AjaxResult.success("已退出课程");
+        ajax.put("active", false);
+        return ajax;
+    }
+
+    /**
      * 我的课程（已购/已加入）。
      */
     @GetMapping("/my")

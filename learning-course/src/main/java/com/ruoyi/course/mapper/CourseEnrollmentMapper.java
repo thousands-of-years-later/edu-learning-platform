@@ -10,6 +10,9 @@ public interface CourseEnrollmentMapper
 
     int insertEnrollment(CourseEnrollment enrollment);
 
+    /** 退出课程：只删选课关系，学习进度/笔记/时长保留 */
+    int deleteByUserAndCourse(@Param("userId") Long userId, @Param("courseId") Long courseId);
+
     List<Long> selectCourseIdsByUser(@Param("userId") Long userId);
 
     int countByCourse(@Param("courseId") Long courseId);

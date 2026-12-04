@@ -7,6 +7,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<resultMap type="ShopOrder" id="ShopOrderResult">
 		<id     property="orderId"          column="order_id"          />
 		<result property="orderNo"          column="order_no"          />
+		<result property="payBatchNo"       column="pay_batch_no"      />
 		<result property="orderType"        column="order_type"        />
 		<result property="orderStatus"      column="order_status"      />
 		<result property="sellerId"         column="seller_id"         />
@@ -39,7 +40,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	</resultMap>
 
 	<sql id="orderColumns">
-		o.order_id, o.order_no, o.order_type, o.order_status, o.product_source,
+		o.order_id, o.order_no, o.pay_batch_no, o.order_type, o.order_status, o.product_source,
 		o.seller_id, o.seller_name,
 		o.redemption_code, o.user_id, o.product_id, o.product_name, o.cover_url,
 		o.points_cost, o.pay_amount, o.quantity, o.payment_method,
@@ -212,11 +213,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<!-- ==================== 课程订单 ==================== -->
 	<insert id="insertCourseOrder" parameterType="ShopOrder" useGeneratedKeys="true" keyProperty="orderId">
 		insert into learning_shop_order (
-			order_no, order_type, order_status, product_source, seller_id, seller_name,
+			order_no, pay_batch_no, order_type, order_status, product_source, seller_id, seller_name,
 			user_id, product_id, product_name, cover_url,
 			points_cost, pay_amount, quantity, payment_method, create_time
 		) values (
-			#{orderNo}, 'COURSE', 'PENDING_PAYMENT', 'COURSE', #{sellerId}, #{sellerName},
+			#{orderNo}, #{payBatchNo,jdbcType=VARCHAR}, 'COURSE', 'PENDING_PAYMENT', 'COURSE', #{sellerId}, #{sellerName},
 			#{userId}, #{productId}, #{productName}, #{coverUrl,jdbcType=VARCHAR},
 			0, #{payAmount}, 1, null, sysdate()
 		)
@@ -277,5 +278,29 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		   and order_type = 'COURSE'
 		   and order_status = 'PENDING_PAYMENT'
 	</update>
+
+	<!-- 批次支付：锁定该用户该批次下的全部课程订单，防止并发重复支付 -->
+	<select id="selectCourseOrdersByBatch" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		 where o.user_id = #{userId}
+		   and o.pay_batch_no = #{payBatchNo}
+		   and o.order_type = 'COURSE'
+		 order by o.order_id asc
+		   for update
+	</select>
+
+	<!-- 结算前检查：这些课程上是否已有待支付订单 -->
+	<select id="selectPendingCourseOrders" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		 where o.user_id = #{userId}
+		   and o.order_type = 'COURSE'
+		   and o.order_status = 'PENDING_PAYMENT'
+		   and o.product_id in
+		<foreach collection="courseIds" item="courseId" open="(" separator="," close=")">
+			#{courseId}
+		</foreach>
+	</select>
 
 </mapper>

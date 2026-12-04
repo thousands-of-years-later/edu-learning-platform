@@ -27,6 +27,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             (#{userId}, #{courseId}, #{orderId,jdbcType=BIGINT}, #{source}, sysdate())
     </insert>
 
+    <delete id="deleteByUserAndCourse">
+        delete from learning_course_enrollment
+         where user_id = #{userId} and course_id = #{courseId}
+    </delete>
+
     <select id="selectCourseIdsByUser" resultType="java.lang.Long">
         select course_id from learning_course_enrollment where user_id = #{userId}
     </select>

@@ -71,4 +71,12 @@ public interface ShopOrderMapper
 
     /** 课程订单：取消 */
     public int cancelCourseOrder(@Param("orderId") Long orderId);
+
+    /** 课程订单：按用户 + 合并结算批次号查询，并锁定批次内订单 */
+    public List<ShopOrder> selectCourseOrdersByBatch(@Param("userId") Long userId,
+                                                     @Param("payBatchNo") String payBatchNo);
+
+    /** 课程订单：查询用户在指定课程上的待支付订单 */
+    public List<ShopOrder> selectPendingCourseOrders(@Param("userId") Long userId,
+                                                     @Param("courseIds") List<Long> courseIds);
 }

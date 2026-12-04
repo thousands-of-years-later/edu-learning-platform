@@ -23,4 +23,13 @@ public final class MallOrderNoUtils
         String time = new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
         return "C" + time + String.format("%06d", RANDOM.nextInt(1000000));
     }
+
+    /**
+     * 合并结算批次号：B + yyyyMMddHHmmss + 4 位随机数字，总长 19。
+     */
+    public static String generateBatchNo()
+    {
+        String time = new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
+        return "B" + time + String.format("%04d", RANDOM.nextInt(10000));
+    }
 }

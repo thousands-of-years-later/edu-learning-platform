@@ -9,6 +9,9 @@ public interface ICourseOrderService
 {
     ShopOrder createOrder(Long userId, Long courseId);
 
+    /** 按合并结算批次支付：整批事务，逐单幂等 */
+    Map<String, Object> payBatch(Long userId, String payBatchNo);
+
     Map<String, Object> mockPay(Long userId, Long orderId);
 
     Map<String, Object> adminPay(Long orderId, String operator);

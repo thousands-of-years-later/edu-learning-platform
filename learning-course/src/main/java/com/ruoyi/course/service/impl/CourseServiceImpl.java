@@ -212,6 +212,28 @@ public class CourseServiceImpl implements ICourseService
     }
 
     @Override
+    @Transactional
+    public void quitCourse(Long userId, Long courseId)
+    {
+        if (userId == null)
+        {
+            throw new ServiceException("请先登录");
+        }
+        Course course = courseMapper.selectCourseById(courseId);
+        if (course == null || !UserConstants.NORMAL.equals(course.getStatus()))
+        {
+            throw new ServiceException("课程不存在或已下架");
+        }
+        // 付费已购课不可退：存在该用户在这门课上的已支付订单就拒绝
+        if (courseMapper.countPaidOrderByUserAndCourse(userId, courseId) > 0)
+        {
+            throw new ServiceException("已购课程不支持退出");
+        }
+        // 只删选课关系；进度、笔记、积分、学习时长、订单与钱包流水都不动
+        courseEnrollmentMapper.deleteByUserAndCourse(userId, courseId);
+    }
+
+    @Override
     public List<Course> selectMyCourses(Long userId)
     {
         if (userId == null)

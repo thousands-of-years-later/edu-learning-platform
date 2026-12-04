@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.shopping.mapper.CourseCartMapper">
+
+    <resultMap type="LearningCart" id="LearningCartResult">
+        <id     property="cartId"      column="cart_id"/>
+        <result property="userId"      column="user_id"/>
+        <result property="courseId"    column="course_id"/>
+        <result property="createTime"  column="create_time"/>
+        <result property="updateTime"  column="update_time"/>
+        <result property="courseName"  column="course_name"/>
+        <result property="coverUrl"    column="cover_url"/>
+        <result property="price"       column="price"/>
+        <result property="status"      column="status"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="authorId"    column="author_id"/>
+        <result property="delFlag"     column="del_flag"/>
+        <result property="enrolled"    column="enrolled"/>
+    </resultMap>
+
+    <select id="selectCartItems" resultMap="LearningCartResult">
+        select lc.cart_id, lc.user_id, lc.course_id, lc.create_time, lc.update_time,
+               c.course_name, c.cover_url, c.price, c.status, c.audit_status,
+               c.author_id, c.del_flag,
+               (select count(1) from learning_course_enrollment e
+                 where e.user_id = lc.user_id and e.course_id = lc.course_id) as enrolled
+          from learning_cart lc
+          left join learning_course c on c.course_id = lc.course_id
+         where lc.user_id = #{userId}
+         order by lc.create_time desc, lc.cart_id desc
+    </select>
+
+    <insert id="insertCart" parameterType="LearningCart" useGeneratedKeys="true" keyProperty="cartId">
+        insert into learning_cart (user_id, course_id, create_time, update_time)
+        values (#{userId}, #{courseId}, sysdate(), sysdate())
+    </insert>
+
+    <delete id="deleteByUserAndCourse">
+        delete from learning_cart where user_id = #{userId} and course_id = #{courseId}
+    </delete>
+
+    <delete id="deleteByUser">
+        delete from learning_cart where user_id = #{userId}
+    </delete>
+
+    <delete id="deleteByUserAndCourses">
+        delete from learning_cart
+         where user_id = #{userId}
+           and course_id in
+        <foreach collection="courseIds" item="courseId" open="(" separator="," close=")">
+            #{courseId}
+        </foreach>
+    </delete>
+
+</mapper>

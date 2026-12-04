@@ -88,6 +88,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			  left join learning_course_progress p
 			         on p.user_id = #{userId} and p.video_id = v.video_id and p.finished = 1
 			 where c.del_flag = '0'
+			   and exists (select 1 from learning_course_enrollment e
+			                where e.user_id = #{userId} and e.course_id = c.course_id)
 			 group by c.course_id
 			having count(*) = count(p.video_id)
 		) t
@@ -123,6 +125,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			  left join learning_course_progress p
 			         on p.user_id = #{userId} and p.video_id = v.video_id
 			 where c.del_flag = '0'
+			   and exists (select 1 from learning_course_enrollment e
+			                where e.user_id = #{userId} and e.course_id = c.course_id)
 			 group by c.course_id
 			having sum(case when p.watched_seconds &gt; 0 then 1 else 0 end) &gt; 0
 			   and sum(case when p.finished = 1 then 1 else 0 end) &lt; count(*)
@@ -155,6 +159,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		  left join learning_course_progress p
 		         on p.user_id = #{userId} and p.video_id = v.video_id
 		 where c.del_flag = '0'
+		   and exists (select 1 from learning_course_enrollment e
+		                where e.user_id = #{userId} and e.course_id = c.course_id)
 		 group by c.course_id, c.course_name, c.cover_url
 		having count(v.video_id) &gt; 0
 		   and sum(case when p.watched_seconds &gt; 0 then 1 else 0 end) &gt; 0

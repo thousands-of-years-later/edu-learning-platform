@@ -33,6 +33,9 @@ public class ShopOrder implements Serializable
     /** 统一业务订单号 */
     private String orderNo;
 
+    /** 合并结算批次号（仅课程购物车多课结算写入，单课订单为 null） */
+    private String payBatchNo;
+
     /** 订单类型：POINTS 积分 / CASH 现金 */
     private String orderType;
 
@@ -144,6 +147,16 @@ public class ShopOrder implements Serializable
     public void setOrderNo(String orderNo)
     {
         this.orderNo = orderNo;
+    }
+
+    public String getPayBatchNo()
+    {
+        return payBatchNo;
+    }
+
+    public void setPayBatchNo(String payBatchNo)
+    {
+        this.payBatchNo = payBatchNo;
     }
 
     public String getOrderType()

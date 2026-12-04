@@ -1,6 +1,7 @@
 package com.ruoyi.shopping.service.impl;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import com.ruoyi.course.domain.CourseEnrollment;
 import com.ruoyi.course.mapper.CourseEnrollmentMapper;
 import com.ruoyi.course.service.ICourseService;
 import com.ruoyi.shopping.domain.ShopOrder;
+import com.ruoyi.shopping.mapper.CourseCartMapper;
 import com.ruoyi.shopping.mapper.ShopOrderMapper;
 import com.ruoyi.shopping.service.ICourseOrderService;
 import com.ruoyi.shopping.utils.MallOrderNoUtils;
@@ -27,6 +29,9 @@ public class CourseOrderServiceImpl implements ICourseOrderService
 
     @Autowired
     private ShopOrderMapper shopOrderMapper;
+
+    @Autowired
+    private CourseCartMapper courseCartMapper;
 
     @Autowired
     private ICourseService courseService;
@@ -88,6 +93,160 @@ public class CourseOrderServiceImpl implements ICourseOrderService
             }
         }
         throw new ServiceException("订单号生成失败，请重试");
+    }
+
+    @Override
+    @Transactional
+    public Map<String, Object> payBatch(Long userId, String payBatchNo)
+    {
+        if (userId == null)
+        {
+            throw new ServiceException("请先登录");
+        }
+        String batchNo = StringUtils.trim(payBatchNo);
+        if (StringUtils.isEmpty(batchNo))
+        {
+            throw new ServiceException("结算批次不存在");
+        }
+
+        // for update：锁住整批订单，避免同一批次并发支付重复写选课/流水
+        List<ShopOrder> orders = shopOrderMapper.selectCourseOrdersByBatch(userId, batchNo);
+        if (orders == null || orders.isEmpty())
+        {
+            throw new ServiceException("结算批次不存在");
+        }
+
+        boolean allPaid = true;
+        boolean anyCancelled = false;
+        for (ShopOrder order : orders)
+        {
+            if (ShopOrder.STATUS_CANCELLED.equals(order.getOrderStatus()))
+            {
+                anyCancelled = true;
+            }
+            if (!ShopOrder.STATUS_PAID.equals(order.getOrderStatus()))
+            {
+                allPaid = false;
+            }
+        }
+        if (anyCancelled)
+        {
+            throw new ServiceException("订单已取消");
+        }
+        if (allPaid)
+        {
+            List<Long> paidCourseIds = new ArrayList<>();
+            for (ShopOrder order : orders)
+            {
+                if (order.getProductId() != null)
+                {
+                    paidCourseIds.add(order.getProductId());
+                }
+            }
+            if (!paidCourseIds.isEmpty())
+            {
+                courseCartMapper.deleteByUserAndCourses(userId, paidCourseIds);
+            }
+            return batchPayResult(batchNo, orders, true);
+        }
+
+        List<Long> paidCourseIds = new ArrayList<>();
+        boolean[] alreadyPaidFlags = new boolean[orders.size()];
+
+        for (int i = 0; i < orders.size(); i++)
+        {
+            ShopOrder order = orders.get(i);
+            boolean alreadyPaid = ShopOrder.STATUS_PAID.equals(order.getOrderStatus());
+
+            if (!alreadyPaid && !ShopOrder.STATUS_PENDING_PAYMENT.equals(order.getOrderStatus()))
+            {
+                throw new ServiceException("订单状态已变化，请刷新");
+            }
+
+            if (!alreadyPaid)
+            {
+                if (shopOrderMapper.markCoursePaid(order.getOrderId(), "MOCK") == 0)
+                {
+                    ShopOrder latest = shopOrderMapper.selectCourseOrderById(order.getOrderId());
+                    if (latest != null && ShopOrder.STATUS_PAID.equals(latest.getOrderStatus()))
+                    {
+                        alreadyPaid = true;
+                        order = latest;
+                    }
+                    else if (latest != null && ShopOrder.STATUS_CANCELLED.equals(latest.getOrderStatus()))
+                    {
+                        throw new ServiceException("订单已取消");
+                    }
+                    else
+                    {
+                        throw new ServiceException("订单状态已变化，请刷新");
+                    }
+                }
+            }
+
+            if (!alreadyPaid)
+            {
+                CourseEnrollment enrollment = new CourseEnrollment();
+                enrollment.setUserId(order.getUserId());
+                enrollment.setCourseId(order.getProductId());
+                enrollment.setOrderId(order.getOrderId());
+                enrollment.setSource(CourseEnrollment.SOURCE_PURCHASE);
+                courseEnrollmentMapper.insertEnrollment(enrollment);
+
+                BigDecimal amount = order.getPayAmount() == null ? BigDecimal.ZERO : order.getPayAmount();
+                userWalletService.recordCoursePayment(order.getUserId(), order.getSellerId(),
+                        order.getOrderId(), order.getProductId(), order.getProductName(),
+                        amount, "MOCK");
+
+                order.setOrderStatus(ShopOrder.STATUS_PAID);
+                order.setPaymentMethod("MOCK");
+            }
+
+            alreadyPaidFlags[i] = alreadyPaid;
+            if (order.getProductId() != null)
+            {
+                paidCourseIds.add(order.getProductId());
+            }
+        }
+
+        if (!paidCourseIds.isEmpty())
+        {
+            courseCartMapper.deleteByUserAndCourses(userId, paidCourseIds);
+        }
+        return batchPayResult(batchNo, orders, false, alreadyPaidFlags);
+    }
+
+    private Map<String, Object> batchPayResult(String payBatchNo, List<ShopOrder> orders, boolean alreadyPaid)
+    {
+        boolean[] flags = new boolean[orders.size()];
+        java.util.Arrays.fill(flags, alreadyPaid);
+        return batchPayResult(payBatchNo, orders, alreadyPaid, flags);
+    }
+
+    private Map<String, Object> batchPayResult(String payBatchNo, List<ShopOrder> orders,
+                                               boolean alreadyPaid, boolean[] alreadyPaidFlags)
+    {
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (int i = 0; i < orders.size(); i++)
+        {
+            ShopOrder order = orders.get(i);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("orderId", order.getOrderId());
+            item.put("orderNo", order.getOrderNo());
+            item.put("courseId", order.getProductId());
+            item.put("courseName", order.getProductName());
+            item.put("payAmount", order.getPayAmount());
+            item.put("orderStatus", order.getOrderStatus());
+            item.put("alreadyPaid", i < alreadyPaidFlags.length && alreadyPaidFlags[i]);
+            items.add(item);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("payBatchNo", payBatchNo);
+        result.put("orderStatus", ShopOrder.STATUS_PAID);
+        result.put("alreadyPaid", alreadyPaid);
+        result.put("orders", items);
+        return result;
     }
 
     @Override

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.course.mapper.CategoryDeleteRequestMapper">
+
+	<resultMap type="CategoryDeleteRequest" id="CategoryDeleteRequestResult">
+		<id     property="requestId"     column="request_id"     />
+		<result property="categoryId"    column="category_id"    />
+		<result property="categoryName"  column="category_name"  />
+		<result property="categoryPath"  column="category_path"  />
+		<result property="categoryType"  column="category_type"  />
+		<result property="requesterId"   column="requester_id"   />
+		<result property="requesterName" column="requester_name" />
+		<result property="applyReason"   column="apply_reason"   />
+		<result property="auditStatus"   column="audit_status"   />
+		<result property="auditBy"       column="audit_by"       />
+		<result property="auditTime"     column="audit_time"     />
+		<result property="auditRemark"   column="audit_remark"   />
+		<result property="createTime"    column="create_time"    />
+	</resultMap>
+
+	<insert id="insertRequest" parameterType="CategoryDeleteRequest" useGeneratedKeys="true" keyProperty="requestId">
+		insert into learning_category_delete_request(
+			category_id, category_name, category_path, category_type,
+			requester_id, requester_name, apply_reason, audit_status, create_time
+		) values (
+			#{categoryId}, #{categoryName}, #{categoryPath}, #{categoryType},
+			#{requesterId}, #{requesterName}, #{applyReason}, 'PENDING', sysdate()
+		)
+	</insert>
+
+	<select id="selectRequestById" parameterType="Long" resultMap="CategoryDeleteRequestResult">
+		select request_id, category_id, category_name, category_path, category_type,
+		       requester_id, requester_name, apply_reason, audit_status, audit_by,
+		       audit_time, audit_remark, create_time
+		  from learning_category_delete_request
+		 where request_id = #{requestId}
+	</select>
+
+	<select id="countPendingByCategoryId" resultType="int">
+		select count(1)
+		  from learning_category_delete_request
+		 where category_id = #{categoryId}
+		   and category_type = #{categoryType}
+		   and audit_status = 'PENDING'
+	</select>
+
+	<update id="updateAuditResult">
+		update learning_category_delete_request
+		   set audit_status = #{auditStatus},
+		       audit_by = #{auditBy},
+		       audit_time = sysdate(),
+		       audit_remark = #{auditRemark}
+		 where request_id = #{requestId}
+		   and audit_status = 'PENDING'
+	</update>
+
+</mapper>

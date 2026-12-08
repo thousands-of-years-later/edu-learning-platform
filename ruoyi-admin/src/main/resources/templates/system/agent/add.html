@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:include="include :: header('新增智能体')" />
+</head>
+<body class="white-bg">
+<div class="wrapper wrapper-content animated fadeInRight ibox-content">
+    <form class="form-horizontal m" id="form-agent-add">
+        <div class="form-group">
+            <label class="col-sm-2 control-label is-required">智能体名称：</label>
+            <div class="col-sm-10">
+                <input id="agentName" name="agentName" class="form-control" type="text" maxlength="64" required>
+                <div class="help-block">例如：默认智能体、课程问答、SQL 分析</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label is-required">智能体标识：</label>
+            <div class="col-sm-10">
+                <input id="agentCode" name="agentCode" class="form-control" type="text" maxlength="64" required>
+                <div class="help-block">英文唯一标识，例如 default、course_qa、sql_agent</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label is-required">模型名称：</label>
+            <div class="col-sm-10">
+                <input id="modelName" name="modelName" class="form-control" type="text" maxlength="128" value="deepseek-flash" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label is-required">基础URL：</label>
+            <div class="col-sm-10">
+                <input id="baseUrl" name="baseUrl" class="form-control" type="text" maxlength="255" value="https://api.deepseek.com/v1" required>
+                <div class="help-block">OpenAI 兼容接口地址，不要带 /chat/completions</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">API Key：</label>
+            <div class="col-sm-10">
+                <input id="apiKey" name="apiKey" class="form-control" type="password" maxlength="512" autocomplete="new-password">
+                <div class="help-block">留空时回退到 agent-service 环境变量中的 DEEPSEEK_API_KEY；保存后后台只显示掩码</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">上下文长度：</label>
+            <div class="col-sm-10">
+                <input id="contextWindow" name="contextWindow" class="form-control" type="number" min="1" value="32768">
+                <div class="help-block">模型可接收的上下文窗口，单位 tokens</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">单次回复上限：</label>
+            <div class="col-sm-10">
+                <input id="maxTokens" name="maxTokens" class="form-control" type="number" min="1" value="1200">
+                <div class="help-block">单次调用生成的最大 tokens；不填时默认 1200</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">设为默认：</label>
+            <div class="col-sm-10">
+                <div class="radio-box">
+                    <input type="radio" id="isDefault1" name="isDefault" value="1">
+                    <label for="isDefault1">是</label>
+                </div>
+                <div class="radio-box">
+                    <input type="radio" id="isDefault0" name="isDefault" value="0" checked>
+                    <label for="isDefault0">否</label>
+                </div>
+                <div class="help-block">系统运行时优先使用默认智能体；第一条配置会自动成为默认</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">状态：</label>
+            <div class="col-sm-10">
+                <div class="radio-box" th:each="dict : ${@dict.getType('sys_normal_disable')}">
+                    <input type="radio" th:id="${dict.dictCode}" name="status" th:value="${dict.dictValue}" th:checked="${dict.default}">
+                    <label th:for="${dict.dictCode}" th:text="${dict.dictLabel}"></label>
+                </div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">备注：</label>
+            <div class="col-sm-10">
+                <textarea id="remark" name="remark" class="form-control" maxlength="500"></textarea>
+            </div>
+        </div>
+    </form>
+</div>
+<th:block th:include="include :: footer" />
+<script type="text/javascript">
+    var prefix = ctx + "system/agent";
+
+    $("#form-agent-add").validate({
+        onkeyup: false,
+        rules: {
+            agentName: { required: true, maxlength: 64 },
+            agentCode: { required: true, maxlength: 64 },
+            modelName: { required: true, maxlength: 128 },
+            baseUrl: { required: true, maxlength: 255 },
+            contextWindow: { digits: true, min: 1 },
+            maxTokens: { digits: true, min: 1 }
+        },
+        focusCleanup: true
+    });
+
+    function submitHandler() {
+        if ($.validate.form()) {
+            $.operate.save(prefix + "/add", $('#form-agent-add').serialize());
+        }
+    }
+</script>
+</body>
+</html>

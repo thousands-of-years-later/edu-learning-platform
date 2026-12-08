@@ -18,6 +18,9 @@ public interface ICourseCartService
     /** 清空购物车（幂等） */
     void clear(Long userId);
 
+    /** 确认订单页数据：items / count / totalAmount / payAmount，不落订单 */
+    Map<String, Object> confirm(Long userId, List<Long> courseIds);
+
     /** 多课结算：payBatchNo / totalAmount / orders */
     Map<String, Object> checkout(Long userId, List<Long> courseIds);
 

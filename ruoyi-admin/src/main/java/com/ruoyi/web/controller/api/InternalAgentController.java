@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -12,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.system.domain.AgentConfig;
+import com.ruoyi.system.service.IAgentConfigService;
 import com.ruoyi.user.domain.AgentMemory;
 import com.ruoyi.user.service.IAgentService;
 
@@ -30,6 +33,38 @@ public class InternalAgentController
 
     @Autowired
     private IAgentService agentService;
+
+    @Autowired
+    private IAgentConfigService agentConfigService;
+
+    /**
+     * agent 启动/定时刷新时拉取运行时模型配置。
+     * 只返回当前默认且启用的配置；没有配置时 keys 为空，agent 回退到环境变量。
+     */
+    @GetMapping("/config")
+    public Map<String, Object> runtimeConfig(
+            @RequestHeader(value = "x-internal-token", required = false) String token)
+    {
+        if (StringUtils.isEmpty(internalToken) || !internalToken.equals(token))
+        {
+            throw new ServiceException("无效的内部调用");
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        AgentConfig config = agentConfigService.selectDefaultAgentConfig();
+        if (config == null)
+        {
+            return result;
+        }
+        result.put("agentId", config.getAgentId());
+        result.put("agentCode", config.getAgentCode());
+        result.put("modelName", config.getModelName());
+        result.put("baseUrl", config.getBaseUrl());
+        result.put("apiKey", config.getApiKey());
+        result.put("contextWindow", config.getContextWindow());
+        result.put("maxTokens", config.getMaxTokens());
+        return result;
+    }
 
     @PostMapping("/memory")
     public Map<String, Object> saveMemory(

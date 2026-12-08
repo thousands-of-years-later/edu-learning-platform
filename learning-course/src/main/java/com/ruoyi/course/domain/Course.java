@@ -118,8 +118,8 @@ public class Course extends BaseEntity
     @Excel(name = "评分总分", cellType = ColumnType.NUMERIC)
     private Integer ratingScore;
 
-    /** 状态（0正常 1停用） */
-    @Excel(name = "状态", readConverterExp = "0=正常,1=停用")
+    /** 状态（0正常 1下架） */
+    @Excel(name = "状态", readConverterExp = "0=正常,1=下架")
     private String status;
 
     /** 删除标志（0代表存在 2代表删除） */

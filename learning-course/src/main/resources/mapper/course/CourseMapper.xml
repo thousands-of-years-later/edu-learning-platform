@@ -178,6 +178,19 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
  		where course_id = #{courseId} and del_flag = '0'
 	</update>
 
+	<!-- 只改上下架状态，不动 audit_status / audit_remark / audit_by / audit_time -->
+	<update id="updateCourseStatus">
+		update learning_course
+		   set status = #{status},
+		       update_by = #{updateBy},
+		       update_time = sysdate()
+		 where course_id in
+		<foreach collection="courseIds" item="courseId" open="(" separator="," close=")">
+			#{courseId}
+		</foreach>
+		   and del_flag = '0'
+	</update>
+
 	<!--
 	  逻辑删除课程，并在同一句里清零计数列。
 	  like_count / favorite_count / comment_count 由 learning-interation 维护（点赞收藏 / 评论），

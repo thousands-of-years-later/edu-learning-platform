@@ -36,7 +36,7 @@
 						<div class="course-meta">
 							<span th:if="${course.categoryName != null and course.categoryName != ''}"
 							      th:text="'分类：' + ${course.categoryName}">分类</span>
-							<span th:text="${course.status == '0'} ? '状态：正常' : '状态：停用'">状态</span>
+							<span th:text="${course.status == '0'} ? '状态：正常' : '状态：下架'">状态</span>
 							<span th:text="'评论 ' + ${course.commentCount}">评论</span>
 							<span th:text="'点赞 ' + ${course.likeCount}">点赞</span>
 							<span th:text="'收藏 ' + ${course.favoriteCount}">收藏</span>

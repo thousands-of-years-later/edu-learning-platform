@@ -51,11 +51,12 @@ public class ApiTokenFilter implements Filter
      *
      * 平台协议（用户协议 / 隐私政策 / 关于我们）是公开内容：
      * 登录页、注册页在还没拿到 Token 时就要能展示，所以整段放行。
+     * 广告配置 / 广告位同样匿名可读：开屏和未登录首页也要能拉取。
      *
      * 只匹配「前缀本身」和「前缀 + / 子路径」，不是裸 startsWith ——
      * 否则 /api/v1/agreement-foo 这类同前缀的其他接口也会被误放行。
      */
-    private static final List<String> WHITE_PREFIX_LIST = Arrays.asList("/api/v1/agreement");
+    private static final List<String> WHITE_PREFIX_LIST = Arrays.asList("/api/v1/agreement", "/api/v1/ad");
 
     private final IApiTokenService apiTokenService;
 

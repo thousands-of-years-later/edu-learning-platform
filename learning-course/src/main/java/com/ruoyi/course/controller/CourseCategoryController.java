@@ -17,6 +17,7 @@ import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.course.domain.Category;
+import com.ruoyi.course.service.ICategoryDeleteRequestService;
 import com.ruoyi.course.service.ICategoryService;
 
 /**
@@ -42,6 +43,9 @@ public class CourseCategoryController extends BaseController
 
     @Autowired
     private ICategoryService categoryService;
+
+    @Autowired
+    private ICategoryDeleteRequestService categoryDeleteRequestService;
 
     /**
      * 课程类别列表页
@@ -180,6 +184,73 @@ public class CourseCategoryController extends BaseController
         }
         category.setUpdateBy(getLoginName());
         return toAjax(categoryService.updateCategory(category));
+    }
+
+    /**
+     * 课程表单内快速新增类别。
+     *
+     * 不挂 course:category:add 权限：只要能新增课程，就可以在缺少类别时直接补一个；
+     * 层级、类型、三级上限仍由服务层统一校验，避免前端伪造 level。
+     */
+    @PostMapping("/quickAdd")
+    @ResponseBody
+    public AjaxResult quickAdd(String categoryName, Long parentId)
+    {
+        Category category = new Category();
+        category.setCategoryName(categoryName);
+        category.setCategoryType(CATEGORY_TYPE);
+        category.setParentId(parentId == null ? 0L : parentId);
+        category.setOrderNum(999);
+        category.setStatus("0");
+        category.setCreateBy(getLoginName());
+
+        if (!categoryService.checkCategoryNameUnique(category))
+        {
+            return error("类别'" + category.getCategoryName() + "'已存在");
+        }
+        categoryService.insertCategory(category);
+        return AjaxResult.success(category);
+    }
+
+    /**
+     * 非管理员提交课程类别删除申请。
+     *
+     * 不直接删除，只写入待审核记录，由管理员在审核中心处理。
+     */
+    @RequiresPermissions("course:category:remove:request")
+    @Log(title = "课程类别删除申请", businessType = BusinessType.INSERT)
+    @PostMapping("/request/remove")
+    @ResponseBody
+    public AjaxResult requestRemove(Long categoryId, String reason)
+    {
+        categoryDeleteRequestService.submitRequest(categoryId, CATEGORY_TYPE, reason, getUserId(), getLoginName());
+        return success("删除申请已提交，等待管理员审核");
+    }
+
+    /**
+     * 管理员审核通过课程类别删除申请。
+     */
+    @RequiresPermissions("course:category:remove:audit")
+    @Log(title = "课程类别删除审核", businessType = BusinessType.DELETE)
+    @PostMapping("/request/approve")
+    @ResponseBody
+    public AjaxResult approveRequest(Long requestId, String remark)
+    {
+        categoryDeleteRequestService.approve(requestId, getLoginName(), remark);
+        return success("已通过并删除该课程类别");
+    }
+
+    /**
+     * 管理员驳回课程类别删除申请。
+     */
+    @RequiresPermissions("course:category:remove:audit")
+    @Log(title = "课程类别删除审核", businessType = BusinessType.UPDATE)
+    @PostMapping("/request/reject")
+    @ResponseBody
+    public AjaxResult rejectRequest(Long requestId, String remark)
+    {
+        categoryDeleteRequestService.reject(requestId, getLoginName(), remark);
+        return success("已驳回该删除申请");
     }
 
     /**

@@ -161,51 +161,58 @@ public class CourseCartServiceImpl implements ICourseCartService
     }
 
     @Override
+    public Map<String, Object> confirm(Long userId, List<Long> courseIds)
+    {
+        checkLogin(userId);
+
+        List<Long> ids = distinctCourseIds(courseIds);
+        checkCheckoutSize(ids);
+        Map<Long, Course> courses = validateCheckoutCourses(userId, ids);
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        for (Long courseId : ids)
+        {
+            Course course = courses.get(courseId);
+            BigDecimal price = course.getPrice().setScale(2, RoundingMode.HALF_UP);
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("courseId", courseId);
+            item.put("courseName", course.getCourseName());
+            item.put("coverUrl", course.getCoverUrl());
+            item.put("price", price);
+            item.put("authorId", course.getAuthorId());
+            item.put("authorName", course.getAuthorName());
+            items.add(item);
+
+            totalAmount = totalAmount.add(price);
+        }
+        totalAmount = totalAmount.setScale(2, RoundingMode.HALF_UP);
+
+        List<ShopOrder> pending = shopOrderMapper.selectPendingCourseOrders(userId, ids);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("orderType", "COURSE");
+        result.put("currency", "CNY");
+        result.put("items", items);
+        result.put("count", items.size());
+        result.put("totalAmount", totalAmount);
+        result.put("discountAmount", BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        result.put("payAmount", totalAmount);
+        result.put("hasPendingOrder", pending != null && !pending.isEmpty());
+        result.put("pendingOrderCount", pending == null ? 0 : pending.size());
+        return result;
+    }
+
+    @Override
     @Transactional
     public Map<String, Object> checkout(Long userId, List<Long> courseIds)
     {
         checkLogin(userId);
 
         List<Long> ids = distinctCourseIds(courseIds);
-        if (ids.isEmpty())
-        {
-            throw new ServiceException("请选择课程");
-        }
-        if (ids.size() > MAX_CHECKOUT_COURSES)
-        {
-            throw new ServiceException("一次最多结算 " + MAX_CHECKOUT_COURSES + " 门课程");
-        }
-
-        Map<Long, Course> courses = new HashMap<>();
-        for (Long courseId : ids)
-        {
-            Course course = courseService.selectCourseById(courseId);
-            if (course == null)
-            {
-                throw new ServiceException("课程「" + courseId + "」不存在或已下架");
-            }
-            if (!UserConstants.NORMAL.equals(course.getStatus()))
-            {
-                throw new ServiceException("课程「" + course.getCourseName() + "」不存在或已下架");
-            }
-            if (!Course.AUDIT_APPROVED.equals(course.getAuditStatus()))
-            {
-                throw new ServiceException("课程「" + course.getCourseName() + "」未通过审核");
-            }
-            if (course.getAuthorId() != null && course.getAuthorId().equals(userId))
-            {
-                throw new ServiceException("不能购买自己创建的课程");
-            }
-            if (course.getPrice() == null || course.getPrice().signum() <= 0)
-            {
-                throw new ServiceException("免费课程请直接加入");
-            }
-            if (courseService.isEnrolled(userId, courseId))
-            {
-                throw new ServiceException("您已拥有课程「" + course.getCourseName() + "」");
-            }
-            courses.put(courseId, course);
-        }
+        checkCheckoutSize(ids);
+        Map<Long, Course> courses = validateCheckoutCourses(userId, ids);
 
         List<ShopOrder> pending = shopOrderMapper.selectPendingCourseOrders(userId, ids);
         if (pending != null && !pending.isEmpty())
@@ -289,6 +296,54 @@ public class CourseCartServiceImpl implements ICourseCartService
             }
         }
         return new ArrayList<>(ids);
+    }
+
+    private void checkCheckoutSize(List<Long> ids)
+    {
+        if (ids.isEmpty())
+        {
+            throw new ServiceException("请选择课程");
+        }
+        if (ids.size() > MAX_CHECKOUT_COURSES)
+        {
+            throw new ServiceException("一次最多结算 " + MAX_CHECKOUT_COURSES + " 门课程");
+        }
+    }
+
+    /** 结算前逐门校验课程可购买，返回 courseId -> Course */
+    private Map<Long, Course> validateCheckoutCourses(Long userId, List<Long> ids)
+    {
+        Map<Long, Course> courses = new HashMap<>();
+        for (Long courseId : ids)
+        {
+            Course course = courseService.selectCourseById(courseId);
+            if (course == null)
+            {
+                throw new ServiceException("课程「" + courseId + "」不存在或已下架");
+            }
+            if (!UserConstants.NORMAL.equals(course.getStatus()))
+            {
+                throw new ServiceException("课程「" + course.getCourseName() + "」不存在或已下架");
+            }
+            if (!Course.AUDIT_APPROVED.equals(course.getAuditStatus()))
+            {
+                throw new ServiceException("课程「" + course.getCourseName() + "」未通过审核");
+            }
+            if (course.getAuthorId() != null && course.getAuthorId().equals(userId))
+            {
+                throw new ServiceException("不能购买自己创建的课程");
+            }
+            if (course.getPrice() == null || course.getPrice().signum() <= 0)
+            {
+                throw new ServiceException("免费课程请直接加入");
+            }
+            if (courseService.isEnrolled(userId, courseId))
+            {
+                throw new ServiceException("您已拥有课程「" + course.getCourseName() + "」");
+            }
+            courses.put(courseId, course);
+        }
+        return courses;
     }
 
     private ShopOrder buildCourseOrder(Long userId, Course course, String payBatchNo)

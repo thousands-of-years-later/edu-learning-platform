@@ -38,6 +38,7 @@ public class AuditCenterController extends BaseController
     {
         mmap.put("canAuditCourse", ShiroUtils.getSubject().isPermitted("course:audit:approve"));
         mmap.put("canAuditPost", ShiroUtils.getSubject().isPermitted("community:post:audit"));
+        mmap.put("canAuditCategory", ShiroUtils.getSubject().isPermitted("course:category:remove:audit"));
         return "audit/center";
     }
 

@@ -1,5 +1,8 @@
 package com.ruoyi.shopping.mall.controller;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -63,6 +66,37 @@ public class ApiV1CourseCartController extends BaseController
     {
         courseCartService.clear(ApiContext.getUserId());
         return AjaxResult.success("购物车已清空");
+    }
+
+    @PostMapping(value = "/confirm", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AjaxResult confirm(@RequestBody(required = false) CourseCartCheckoutRequest body)
+    {
+        Map<String, Object> result = courseCartService.confirm(ApiContext.getUserId(),
+                body == null ? null : body.getCourseIds());
+
+        boolean mock = "mock".equalsIgnoreCase(StringUtils.trim(payMode));
+        List<Map<String, Object>> paymentMethods = new ArrayList<>();
+        Map<String, Object> method = new LinkedHashMap<>();
+        if (mock)
+        {
+            method.put("code", "MOCK");
+            method.put("name", "模拟支付");
+            method.put("enabled", true);
+            method.put("description", "演示环境，提交后直接支付成功");
+        }
+        else
+        {
+            method.put("code", "OFFLINE");
+            method.put("name", "线下确认");
+            method.put("enabled", true);
+            method.put("description", "提交订单后由管理员确认收款");
+        }
+        paymentMethods.add(method);
+
+        result.put("payMode", mock ? "mock" : "offline");
+        result.put("mockPayEnabled", mock);
+        result.put("paymentMethods", paymentMethods);
+        return AjaxResult.success("确认订单", result);
     }
 
     @PostMapping(value = "/checkout", consumes = MediaType.APPLICATION_JSON_VALUE)

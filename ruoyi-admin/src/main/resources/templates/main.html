@@ -21,7 +21,7 @@
                         <h5>欢迎使用学习平台管理后台</h5>
                     </div>
                     <div class="ibox-content">
-                        <p>上方「学习管理」维护课程、社区、短视频和运营内容；「课程商城」查看课程订单与收益流水；「系统管理」管理账号、角色和通知公告。</p>
+                        <p>上方「学习管理」维护课程、社区、短视频和运营内容；「课程商城」查看课程订单与收益流水；「系统管理」管理账号、角色、通知公告与内容配置。</p>
                         <p class="text-muted" style="margin-bottom:0;">建议顺序：先建课程类别和课程，再维护章节与视频，审核通过后处理课程订单。</p>
                     </div>
                 </div>
@@ -81,7 +81,7 @@
                         <a th:href="@{/course/category}" class="btn btn-white btn-sm">课程类别</a>
                         <a th:href="@{/course/banner}" class="btn btn-white btn-sm">轮播图</a>
                         <a th:href="@{/video/shortvideo}" class="btn btn-white btn-sm">短视频</a>
-                        <a th:href="@{/community/topic}" class="btn btn-white btn-sm">话题</a>
+                        <a th:href="@{/community/category}" class="btn btn-white btn-sm">类别管理</a>
                         <a th:href="@{/community/sensitive-word}" class="btn btn-white btn-sm">违禁词</a>
                         <a th:href="@{/user/agreement}" class="btn btn-white btn-sm">协议管理</a>
                         <a th:href="@{/audit}" class="btn btn-white btn-sm">审核</a>
@@ -97,7 +97,12 @@
         // 首页卡片跳转时交给父窗口的页签逻辑处理，避免把“首页”iframe 本身导航走
         function openAdminTab(url) {
             try {
-                var link = window.parent.document.querySelector('#topMenu a[href$="' + url + '"], #side-menu a[href$="' + url + '"]');
+                // 顶部菜单 / 侧栏菜单统一走父窗口的页签逻辑，支持带查询参数的地址
+                if (window.parent && typeof window.parent.openAdminMenuTab === 'function') {
+                    return window.parent.openAdminMenuTab(url);
+                }
+                var path = url.split('?')[0];
+                var link = window.parent.document.querySelector('#topMenu a[href$="' + path + '"], #side-menu a[href$="' + path + '"]');
                 if (link) {
                     link.click();
                     return false;

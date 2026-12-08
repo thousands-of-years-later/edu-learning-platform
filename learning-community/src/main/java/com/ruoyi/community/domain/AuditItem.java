@@ -13,10 +13,10 @@ import java.util.Date;
  */
 public class AuditItem
 {
-    /** 内容类型：course / post */
+    /** 内容类型：course / post / category */
     private String itemType;
 
-    /** 课程ID或帖子ID */
+    /** 课程ID、帖子ID或类别删除申请ID */
     private Long itemId;
 
     /** 课程名称或帖子标题 */
@@ -42,6 +42,9 @@ public class AuditItem
 
     /** 审核备注 / 驳回原因 */
     private String auditRemark;
+
+    /** 删除申请原因；课程与帖子为空 */
+    private String applyReason;
 
     /** 标题关键字过滤，不参与返回列 */
     private String keyword;
@@ -150,6 +153,16 @@ public class AuditItem
     public void setAuditRemark(String auditRemark)
     {
         this.auditRemark = auditRemark;
+    }
+
+    public String getApplyReason()
+    {
+        return applyReason;
+    }
+
+    public void setApplyReason(String applyReason)
+    {
+        this.applyReason = applyReason;
     }
 
     public BigDecimal getPrice()

@@ -113,9 +113,10 @@
 								</select>
 							</li>
 							<li>
-								状态：<select name="status" th:with="type=${@dict.getType('sys_normal_disable')}">
+								状态：<select name="status">
 									<option value="">所有</option>
-									<option th:each="dict : ${type}" th:text="${dict.dictLabel}" th:value="${dict.dictValue}"></option>
+									<option value="0">正常</option>
+									<option value="1">下架</option>
 								</select>
 							</li>
 							<li>
@@ -137,6 +138,9 @@
 				<a class="btn btn-primary single disabled" onclick="$.operate.edit()" shiro:hasPermission="course:course:edit">
 		            <i class="fa fa-edit"></i> 修改
 		        </a>
+				<a class="btn btn-warning multiple disabled" onclick="offShelfAll()" shiro:hasPermission="course:course:edit">
+		            <i class="fa fa-arrow-circle-down"></i> 批量下架
+		        </a>
 				<a class="btn btn-danger multiple disabled" onclick="$.operate.removeAll()" shiro:hasPermission="course:course:remove">
 		            <i class="fa fa-remove"></i> 删除
 		        </a>
@@ -155,7 +159,6 @@
 		var editFlag = /*[[${@permission.hasPermi('course:course:edit')}]]*/ "";
 		var removeFlag = /*[[${@permission.hasPermi('course:course:remove')}]]*/ "";
 		var adminFlag = /*[[${@permission.isPermitted('course:course:export')}]]*/ false;
-		var datas = /*[[${@dict.getType('sys_normal_disable')}]]*/ [];
 		var prefix = ctx + "course/course";
 
 		/* 课程目录：章节 + 小节用树形展示（点课程看章节、点章节看小节），开成页签 */
@@ -176,6 +179,30 @@
 		/* 评价查看：从课程行内进入，展示平均分、评分人数与每条评分 */
 		function openRatings(courseId) {
 			$.modal.openTab("课程评价", ctx + "course/rating/view?courseId=" + courseId);
+		}
+
+		/* 单门课程下架 / 上架：只改 status，不重置审核状态 */
+		function changeCourseStatus(courseId, status) {
+			var action = status === '1' ? '下架' : '上架';
+			$.modal.confirm("确认" + action + "该课程？", function() {
+				$.operate.post(prefix + "/changeStatus", {ids: courseId, status: status}, function() {
+					$.table.refresh();
+				});
+			});
+		}
+
+		/* 工具栏批量下架 */
+		function offShelfAll() {
+			var rows = $.table.selectColumns("courseId");
+			if (!rows || rows.length === 0) {
+				$.modal.alertWarning("请选择要下架的课程");
+				return;
+			}
+			$.modal.confirm("确认批量下架选中的 " + rows.length + " 门课程？", function() {
+				$.operate.post(prefix + "/changeStatus", {ids: rows.join(","), status: "1"}, function() {
+					$.table.refresh();
+				});
+			});
 		}
 
 		/* 行内目录：课程行下方展开章节 / 小节，不再跳转目录页 */
@@ -385,7 +412,9 @@
 		            title: '状态',
 		            align: 'center',
 		            formatter: function(value, row, index) {
-		            	return $.table.selectDictLabel(datas, value);
+		            	return value === '1'
+		            		? '<span class="label label-default">下架</span>'
+		            		: '<span class="label label-success">正常</span>';
 		            }
 		        },
 		        {
@@ -399,6 +428,11 @@
 		            formatter: function(value, row, index) {
 		                var actions = [];
 		                actions.push('<a class="btn btn-success btn-xs ' + editFlag + '" href="javascript:void(0)" onclick="$.operate.edit(\'' + row.courseId + '\')"><i class="fa fa-edit"></i>编辑</a> ');
+		                if (row.status === '1') {
+		                	actions.push('<a class="btn btn-primary btn-xs ' + editFlag + '" href="javascript:void(0)" onclick="changeCourseStatus(\'' + row.courseId + '\', \'0\')"><i class="fa fa-arrow-up"></i>上架</a> ');
+		                } else {
+		                	actions.push('<a class="btn btn-warning btn-xs ' + editFlag + '" href="javascript:void(0)" onclick="changeCourseStatus(\'' + row.courseId + '\', \'1\')"><i class="fa fa-arrow-down"></i>下架</a> ');
+		                }
 		                if (adminFlag) {
 		                    actions.push('<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openComments(\'' + row.courseId + '\')"><i class="fa fa-comments"></i>评论</a> ');
 		                    actions.push('<a class="btn btn-warning btn-xs" href="javascript:void(0)" onclick="openRatings(\'' + row.courseId + '\')"><i class="fa fa-star"></i>评价</a> ');

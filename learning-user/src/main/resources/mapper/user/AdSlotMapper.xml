@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.user.mapper.AdSlotMapper">
+
+	<resultMap type="AdSlot" id="AdSlotResult">
+		<id     property="slotId"          column="slot_id"           />
+		<result property="slotCode"        column="slot_code"         />
+		<result property="slotName"        column="slot_name"         />
+		<result property="takuPlacementId" column="taku_placement_id" />
+		<result property="slotType"        column="slot_type"         />
+		<result property="scene"           column="scene"             />
+		<result property="enabled"         column="enabled"           />
+		<result property="sort"            column="sort"              />
+		<result property="policyJson"      column="policy_json"       />
+		<result property="delFlag"         column="del_flag"          />
+		<result property="createBy"        column="create_by"         />
+		<result property="createTime"      column="create_time"       />
+		<result property="updateBy"        column="update_by"         />
+		<result property="updateTime"      column="update_time"       />
+		<result property="remark"          column="remark"            />
+	</resultMap>
+
+	<sql id="selectAdSlotVo">
+		select slot_id, slot_code, slot_name, taku_placement_id, slot_type, scene,
+		       enabled, sort, policy_json, del_flag, create_by, create_time,
+		       update_by, update_time, remark
+		  from learning_ad_slot
+	</sql>
+
+	<select id="selectAdSlotList" parameterType="AdSlot" resultMap="AdSlotResult">
+		<include refid="selectAdSlotVo"/>
+		<where>
+			del_flag = '0'
+			<if test="slotCode != null and slotCode != ''">
+				AND slot_code like concat('%', #{slotCode}, '%')
+			</if>
+			<if test="slotName != null and slotName != ''">
+				AND slot_name like concat('%', #{slotName}, '%')
+			</if>
+			<if test="slotType != null and slotType != ''">
+				AND slot_type = #{slotType}
+			</if>
+			<if test="scene != null and scene != ''">
+				AND scene = #{scene}
+			</if>
+			<if test="enabled != null and enabled != ''">
+				AND enabled = #{enabled}
+			</if>
+		</where>
+		order by sort asc, slot_id asc
+	</select>
+
+	<select id="selectAdSlotById" parameterType="Long" resultMap="AdSlotResult">
+		<include refid="selectAdSlotVo"/>
+		where slot_id = #{slotId} and del_flag = '0'
+	</select>
+
+	<select id="selectAdSlotByCode" resultMap="AdSlotResult">
+		<include refid="selectAdSlotVo"/>
+		where slot_code = #{slotCode} and del_flag = '0' limit 1
+	</select>
+
+	<select id="selectEnabledSlots" resultMap="AdSlotResult">
+		<include refid="selectAdSlotVo"/>
+		where del_flag = '0' and enabled = '1'
+		<if test="scene != null and scene != '' and scene != 'all'">
+			AND scene = #{scene}
+		</if>
+		order by sort asc, slot_id asc
+	</select>
+
+	<insert id="insertAdSlot" parameterType="AdSlot" useGeneratedKeys="true" keyProperty="slotId">
+		insert into learning_ad_slot(
+			slot_code, slot_name, taku_placement_id, slot_type, scene,
+			enabled, sort, policy_json, del_flag, remark, create_by, create_time
+		) values (
+			#{slotCode}, #{slotName}, #{takuPlacementId}, #{slotType}, #{scene},
+			#{enabled}, #{sort}, #{policyJson}, '0', #{remark}, #{createBy}, sysdate()
+		)
+	</insert>
+
+	<update id="updateAdSlot" parameterType="AdSlot">
+		update learning_ad_slot
+		<set>
+			<if test="slotCode != null">slot_code = #{slotCode},</if>
+			<if test="slotName != null">slot_name = #{slotName},</if>
+			<if test="takuPlacementId != null">taku_placement_id = #{takuPlacementId},</if>
+			<if test="slotType != null">slot_type = #{slotType},</if>
+			<if test="scene != null">scene = #{scene},</if>
+			<if test="enabled != null">enabled = #{enabled},</if>
+			<if test="sort != null">sort = #{sort},</if>
+			<if test="policyJson != null">policy_json = #{policyJson},</if>
+			<if test="remark != null">remark = #{remark},</if>
+			<if test="updateBy != null">update_by = #{updateBy},</if>
+			update_time = sysdate()
+		</set>
+		where slot_id = #{slotId} and del_flag = '0'
+	</update>
+
+	<update id="deleteAdSlotByIds">
+		update learning_ad_slot
+		   set del_flag = '2', update_by = #{updateBy}, update_time = sysdate()
+		 where slot_id in
+		<foreach collection="slotIds" item="slotId" open="(" separator="," close=")">
+			#{slotId}
+		</foreach>
+		   and del_flag = '0'
+	</update>
+
+</mapper>

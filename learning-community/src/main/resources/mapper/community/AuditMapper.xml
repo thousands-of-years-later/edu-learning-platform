@@ -5,9 +5,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 <mapper namespace="com.ruoyi.community.mapper.AuditMapper">
 
 	<!--
-	  课程与帖子统一审核列表。
+	  课程、帖子、课程类别删除申请统一审核列表。
 	  课程 audit_status 直接使用 PENDING/APPROVED/REJECTED；
-	  帖子原始 status 0/3/4 在这里统一映射成同一套审核状态，
+	  帖子原始 status 0/3/4 在这里统一映射成同一套审核状态；
+	  类别删除申请本身就是 PENDING/APPROVED/REJECTED。
 	  草稿(1)和下架(2)不属于审核队列，不进入列表。
 	-->
 	<select id="selectAuditList" parameterType="AuditItem" resultType="AuditItem">
@@ -15,8 +16,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		       t.category_name AS categoryName, t.author_name AS authorName,
 		       t.audit_status AS auditStatus, t.audit_by AS auditBy,
 		       t.audit_time AS auditTime, t.submit_time AS submitTime,
-		       t.audit_remark AS auditRemark, t.price AS price,
-		       t.is_featured AS isFeatured
+		       t.audit_remark AS auditRemark, t.apply_reason AS applyReason,
+		       t.price AS price, t.is_featured AS isFeatured
 		  FROM (
 			SELECT 'course' AS item_type,
 			       c.course_id AS item_id,
@@ -28,6 +29,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			       c.audit_time AS audit_time,
 			       c.create_time AS submit_time,
 			       c.audit_remark AS audit_remark,
+			       NULL AS apply_reason,
 			       c.price AS price,
 			       NULL AS is_featured
 			  FROM learning_course c
@@ -52,11 +54,30 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			       p.update_time AS audit_time,
 			       p.create_time AS submit_time,
 			       p.audit_remark AS audit_remark,
+			       NULL AS apply_reason,
 			       NULL AS price,
 			       p.is_featured AS is_featured
 			  FROM learning_post p
 			 WHERE p.del_flag = '0'
 			   AND p.status IN ('0', '3', '4')
+
+			UNION ALL
+
+			SELECT 'category' AS item_type,
+			       r.request_id AS item_id,
+			       r.category_name AS title,
+			       r.category_path AS category_name,
+			       r.requester_name AS author_name,
+			       r.audit_status AS audit_status,
+			       r.audit_by AS audit_by,
+			       r.audit_time AS audit_time,
+			       r.create_time AS submit_time,
+			       r.audit_remark AS audit_remark,
+			       r.apply_reason AS apply_reason,
+			       NULL AS price,
+			       NULL AS is_featured
+			  FROM learning_category_delete_request r
+			 WHERE r.category_type = 'course'
 		  ) t
 		<where>
 			<if test="itemType != null and itemType != ''">

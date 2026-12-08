@@ -19,6 +19,7 @@ import com.ruoyi.user.mapper.PointsWatchMapper;
 import com.ruoyi.user.mapper.StudyMapper;
 import com.ruoyi.user.service.IPointsRewardService;
 import com.ruoyi.user.service.IPointsService;
+import com.ruoyi.user.service.IAdConfigService;
 
 /**
  * 积分发放 服务层实现
@@ -52,6 +53,9 @@ public class PointsRewardServiceImpl implements IPointsRewardService
 
     @Autowired
     private PointsLogMapper pointsLogMapper;
+
+    @Autowired
+    private IAdConfigService adConfigService;
 
     @Autowired
     private IPointsService pointsService;
@@ -148,9 +152,16 @@ public class PointsRewardServiceImpl implements IPointsRewardService
         {
             throw new ServiceException("广告标识不能为空且不能超过 64 个字符");
         }
-        if (seconds == null || seconds < PointsSource.AD_MIN_SECONDS || seconds > MAX_SECONDS)
+
+        // 规则以后台已发布的 video_feed_reward 策略为准，配置缺失时回退旧默认值 10/3/15
+        Map<String, Integer> policy = adConfigService.getRewardPolicy();
+        int adPoints = policy.getOrDefault("points", PointsSource.AD_POINTS);
+        int dailyLimit = policy.getOrDefault("dailyLimit", PointsSource.AD_DAILY_LIMIT);
+        int minWatchSeconds = policy.getOrDefault("minWatchSeconds", PointsSource.AD_MIN_SECONDS);
+
+        if (seconds == null || seconds < minWatchSeconds || seconds > MAX_SECONDS)
         {
-            throw new ServiceException("广告观看秒数不合法（至少 " + PointsSource.AD_MIN_SECONDS + " 秒）");
+            throw new ServiceException("广告观看秒数不合法（至少 " + minWatchSeconds + " 秒）");
         }
 
         LocalDate today = LocalDate.now(ZONE);
@@ -158,15 +169,14 @@ public class PointsRewardServiceImpl implements IPointsRewardService
         int todayAdCount = pointsAdMapper.countByUserAndDate(userId, viewDate);
         int awardedPoints = 0;
 
-        if (todayAdCount < PointsSource.AD_DAILY_LIMIT)
+        if (todayAdCount < dailyLimit)
         {
             // 同一条广告当天只记一次；重复插入返回 0
-            if (pointsAdMapper.insertViewIfAbsent(userId, ad, viewDate, seconds,
-                    PointsSource.AD_POINTS) == 1)
+            if (pointsAdMapper.insertViewIfAbsent(userId, ad, viewDate, seconds, adPoints) == 1)
             {
-                pointsService.awardPoints(userId, PointsSource.WATCH_AD, PointsSource.AD_POINTS,
+                pointsService.awardPoints(userId, PointsSource.WATCH_AD, adPoints,
                         null, "观看广告奖励");
-                awardedPoints = PointsSource.AD_POINTS;
+                awardedPoints = adPoints;
                 todayAdCount++;
             }
         }
@@ -174,7 +184,7 @@ public class PointsRewardServiceImpl implements IPointsRewardService
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("awardedPoints", awardedPoints);
         result.put("todayAdCount", todayAdCount);
-        result.put("todayAdLimit", PointsSource.AD_DAILY_LIMIT);
+        result.put("todayAdLimit", dailyLimit);
         return result;
     }
 }

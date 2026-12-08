@@ -77,7 +77,7 @@ public class CourseController extends BaseController
     @GetMapping("/add")
     public String add(ModelMap mmap)
     {
-        mmap.put("categories", selectCourseLeafCategories());
+        mmap.put("categories", selectCourseFormCategories());
         return prefix + "/add";
     }
 
@@ -91,7 +91,7 @@ public class CourseController extends BaseController
             return "redirect:/course/course";
         }
         mmap.put("course", course);
-        mmap.put("categories", selectCourseLeafCategories());
+        mmap.put("categories", selectCourseFormCategories());
         return prefix + "/edit";
     }
 
@@ -146,6 +146,32 @@ public class CourseController extends BaseController
             }
         }
         return toAjax(courseService.deleteCourseByIds(ids));
+    }
+
+    @RequiresPermissions("course:course:edit")
+    @Log(title = "课程上下架", businessType = BusinessType.UPDATE)
+    @PostMapping("/changeStatus")
+    @ResponseBody
+    public AjaxResult changeStatus(String ids, String status)
+    {
+        Long[] courseIds = com.ruoyi.common.core.text.Convert.toLongArray(ids);
+        if (courseIds == null || courseIds.length == 0)
+        {
+            return error("未选择要操作的课程");
+        }
+        if (!"0".equals(status) && !"1".equals(status))
+        {
+            return error("课程状态不合法");
+        }
+        for (Long courseId : courseIds)
+        {
+            Course course = courseService.selectCourseById(courseId);
+            if (!canWrite(course))
+            {
+                return error("无权操作该课程");
+            }
+        }
+        return toAjax(courseService.updateCourseStatus(ids, status, getLoginName()));
     }
 
     @RequiresPermissions("course:course:add")
@@ -211,16 +237,16 @@ public class CourseController extends BaseController
     }
 
     /**
-     * 课程表单的类别下拉：只取课程模块下状态正常的三级叶子
+     * 课程表单的类别下拉：返回课程模块下状态正常的完整类别树（一级/二级/三级）
      *
-     * 一级/二级只做目录导航，课程必须挂到三级，避免课程绑在中间节点上导致目录统计重复。
+     * 前端用三个级联下拉展示，最终课程仍然只挂到三级叶子；
+     * 一级/二级只做目录导航，避免课程绑在中间节点上导致目录统计重复。
      */
-    private List<Category> selectCourseLeafCategories()
+    private List<Category> selectCourseFormCategories()
     {
         Category category = new Category();
         category.setCategoryType(Category.TYPE_COURSE);
         category.setStatus("0");
-        category.setLevel(3);
         return categoryService.selectCategoryList(category);
     }
 }

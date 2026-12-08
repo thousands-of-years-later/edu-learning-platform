@@ -1,6 +1,7 @@
 package com.ruoyi.course.mapper;
 
 import java.util.List;
+import org.apache.ibatis.annotations.Param;
 import com.ruoyi.course.domain.Course;
 
 /**
@@ -49,6 +50,18 @@ public interface CourseMapper
      * @return 结果
      */
     public int updateCourse(Course course);
+
+    /**
+     * 批量修改上下架状态，不触碰审核字段
+     *
+     * @param courseIds 课程ID
+     * @param status 0正常 1下架
+     * @param updateBy 操作人
+     * @return 结果
+     */
+    public int updateCourseStatus(@Param("courseIds") Long[] courseIds,
+                                  @Param("status") String status,
+                                  @Param("updateBy") String updateBy);
 
     /**
      * 批量逻辑删除课程，并清零 like_count / favorite_count / comment_count

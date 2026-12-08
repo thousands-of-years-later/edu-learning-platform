@@ -16,6 +16,7 @@
 									<option value="">全部内容</option>
 									<option value="course">课程</option>
 									<option value="post">帖子</option>
+									<option value="category">课程类别删除申请</option>
 								</select>
 							</li>
 							<li>
@@ -27,7 +28,7 @@
 									<option value="REJECTED">已驳回</option>
 								</select>
 							</li>
-							<li>标题：<input type="text" name="keyword" placeholder="课程名称 / 帖子标题"/></li>
+							<li>标题：<input type="text" name="keyword" placeholder="课程名称 / 帖子标题 / 类别名称"/></li>
 							<li>
 								<a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;搜索</a>
 								<a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i class="fa fa-refresh"></i>&nbsp;重置</a>
@@ -45,8 +46,10 @@
 	<script th:inline="javascript">
 		var prefix = ctx + "course/audit";
 		var postPrefix = ctx + "community/post";
+		var categoryPrefix = ctx + "course/category/request";
 		var canAuditCourse = /*[[${canAuditCourse}]]*/ false;
 		var canAuditPost = /*[[${canAuditPost}]]*/ false;
+		var canAuditCategory = /*[[${canAuditCategory}]]*/ false;
 
 		$(function() {
 			var params = new URLSearchParams(window.location.search);
@@ -62,9 +65,10 @@
 				uniqueId: "itemId",
 				columns: [
 					{ field: 'itemType', title: '类型', align: 'center', formatter: function(v) {
-						return v === 'course'
-							? '<span class="label label-primary">课程</span>'
-							: '<span class="label label-info">帖子</span>';
+						if (v === 'course') return '<span class="label label-primary">课程</span>';
+						if (v === 'post') return '<span class="label label-info">帖子</span>';
+						if (v === 'category') return '<span class="label label-warning">课程类别删除</span>';
+						return $.common.escapeHtml(v || '');
 					}},
 					{ field: 'itemId', title: '编号', align: 'center' },
 					{ field: 'title', title: '标题', formatter: function(v) {
@@ -89,6 +93,12 @@
 						return v ? v : '';
 					}},
 					{ field: 'submitTime', title: '提交时间' },
+					{ field: 'applyReason', title: '申请原因', formatter: function(v) {
+						if (!v) return '';
+						var full = $.common.escapeHtml(v);
+						var short = v.length > 18 ? full.substring(0, 18) + '...' : full;
+						return '<span title="' + full + '">' + short + '</span>';
+					}},
 					{ field: 'auditRemark', title: '审核备注', formatter: function(v) {
 						if (!v) return '';
 						var full = $.common.escapeHtml(v);
@@ -98,7 +108,10 @@
 					{ title: '操作', align: 'center', formatter: function(value, row) {
 						var actions = [];
 						if (row.auditStatus === 'PENDING') {
-							if (row.itemType === 'course' && canAuditCourse) {
+							if (row.itemType === 'category' && canAuditCategory) {
+								actions.push('<a class="btn btn-success btn-xs" href="javascript:void(0)" onclick="approveCategoryRequest(\'' + row.itemId + '\')"><i class="fa fa-check"></i>通过</a>');
+								actions.push('<a class="btn btn-danger btn-xs" href="javascript:void(0)" onclick="rejectCategoryRequest(\'' + row.itemId + '\')"><i class="fa fa-remove"></i>驳回</a>');
+							} else if (row.itemType === 'course' && canAuditCourse) {
 								actions.push('<a class="btn btn-success btn-xs" href="javascript:void(0)" onclick="approveCourse(\'' + row.itemId + '\')"><i class="fa fa-check"></i>通过</a>');
 								actions.push('<a class="btn btn-danger btn-xs" href="javascript:void(0)" onclick="rejectCourse(\'' + row.itemId + '\')"><i class="fa fa-remove"></i>驳回</a>');
 							} else if (row.itemType === 'post' && canAuditPost) {
@@ -124,6 +137,25 @@
 		function rejectCourse(id) {
 			layer.prompt({ title: '请输入驳回原因', formType: 2 }, function(text) {
 				$.operate.post(prefix + "/reject", { courseId: id, remark: text }, function() { $.table.refresh(); });
+			});
+		}
+
+		function approveCategoryRequest(id) {
+			$.modal.confirm("确认通过该申请并删除这个课程类别？", function() {
+				$.operate.post(categoryPrefix + "/approve", { requestId: id, remark: '审核通过' }, function() { $.table.refresh(); });
+			});
+		}
+
+		function rejectCategoryRequest(id) {
+			layer.prompt({ title: '请输入驳回原因', formType: 2 }, function(text, index) {
+				if (!text || !text.trim()) {
+					layer.msg('请填写驳回原因');
+					return;
+				}
+				$.operate.post(categoryPrefix + "/reject", { requestId: id, remark: text }, function() {
+					layer.close(index);
+					$.table.refresh();
+				});
 			});
 		}
 

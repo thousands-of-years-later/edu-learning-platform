@@ -358,6 +358,35 @@ public class CourseServiceImpl implements ICourseService
      */
     @Override
     @Transactional
+    public int updateCourseStatus(String ids, String status, String updateBy)
+    {
+        Long[] courseIds = Convert.toLongArray(ids);
+        if (courseIds == null || courseIds.length == 0)
+        {
+            throw new ServiceException("未选择要操作的课程");
+        }
+        if (!"0".equals(status) && !"1".equals(status))
+        {
+            throw new ServiceException("课程状态只能是 0 上架 或 1 下架");
+        }
+        for (Long courseId : courseIds)
+        {
+            Course course = courseMapper.selectCourseById(courseId);
+            if (StringUtils.isNull(course))
+            {
+                throw new ServiceException(String.format("课程ID[%s]不存在或已被删除", courseId));
+            }
+            // 审核未通过的课程不能上架，避免列表显示正常但 App 仍然看不到
+            if ("0".equals(status) && !Course.AUDIT_APPROVED.equals(course.getAuditStatus()))
+            {
+                throw new ServiceException("课程《" + course.getCourseName() + "》未审核通过，不能上架");
+            }
+        }
+        return courseMapper.updateCourseStatus(courseIds, status, updateBy);
+    }
+
+    @Override
+    @Transactional
     public int deleteCourseByIds(String ids)
     {
         Long[] courseIds = Convert.toLongArray(ids);

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('修改广告位')" />
+</head>
+<body class="white-bg">
+<div class="wrapper wrapper-content animated fadeInRight ibox-content">
+	<form class="form-horizontal m" id="form-slot-edit">
+		<input type="hidden" name="slotId" th:value="${adSlot.slotId}">
+		<div class="form-group">
+			<label class="col-sm-3 control-label is-required">广告位编码：</label>
+			<div class="col-sm-8">
+				<input class="form-control" type="text" name="slotCode" th:value="${adSlot.slotCode}" required>
+				<div class="help-block">发布后修改编码会导致老客户端拉不到，请谨慎。</div>
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label is-required">广告位名称：</label>
+			<div class="col-sm-8">
+				<input class="form-control" type="text" name="slotName" th:value="${adSlot.slotName}" required>
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label is-required">Taku Placement ID：</label>
+			<div class="col-sm-8">
+				<input class="form-control" type="text" name="takuPlacementId" th:value="${adSlot.takuPlacementId}" required>
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label is-required">广告形态：</label>
+			<div class="col-sm-3">
+				<select name="slotType" class="form-control" required>
+					<option value="splash" th:selected="${adSlot.slotType == 'splash'}">开屏 splash</option>
+					<option value="reward" th:selected="${adSlot.slotType == 'reward'}">激励 reward</option>
+					<option value="native" th:selected="${adSlot.slotType == 'native'}">原生 native</option>
+				</select>
+			</div>
+			<label class="col-sm-2 control-label is-required">场景：</label>
+			<div class="col-sm-3">
+				<select name="scene" class="form-control" required>
+					<option value="startup" th:selected="${adSlot.scene == 'startup'}">启动 startup</option>
+					<option value="video" th:selected="${adSlot.scene == 'video'}">视频 video</option>
+					<option value="home" th:selected="${adSlot.scene == 'home'}">首页 home</option>
+					<option value="community" th:selected="${adSlot.scene == 'community'}">社区 community</option>
+					<option value="task" th:selected="${adSlot.scene == 'task'}">任务中心 task</option>
+					<option value="global" th:selected="${adSlot.scene == 'global'}">全局 global</option>
+				</select>
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label">状态：</label>
+			<div class="col-sm-8">
+				<div class="radio-box">
+					<input type="radio" id="enabled1" name="enabled" value="1" th:checked="${adSlot.enabled == '1'}">
+					<label for="enabled1">启用</label>
+				</div>
+				<div class="radio-box">
+					<input type="radio" id="enabled0" name="enabled" value="0" th:checked="${adSlot.enabled == '0'}">
+					<label for="enabled0">停用</label>
+				</div>
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label">排序：</label>
+			<div class="col-sm-3">
+				<input class="form-control" type="number" min="0" name="sort" th:value="${adSlot.sort}">
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label is-required">策略 JSON：</label>
+			<div class="col-sm-8">
+				<textarea name="policyJson" class="form-control" rows="8" required th:text="${adSlot.policyJson}"></textarea>
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label">备注：</label>
+			<div class="col-sm-8">
+				<textarea name="remark" class="form-control" th:text="${adSlot.remark}"></textarea>
+			</div>
+		</div>
+	</form>
+</div>
+<th:block th:include="include :: footer" />
+<script type="text/javascript">
+	var prefix = ctx + "ad/slot";
+
+	$("#form-slot-edit").validate({
+		onkeyup: false,
+		rules: {
+			sort: {
+				digits: true
+			}
+		},
+		focusCleanup: true
+	});
+
+	function submitHandler() {
+		if ($.validate.form()) {
+			try {
+				JSON.parse($("textarea[name='policyJson']").val());
+			} catch (e) {
+				$.modal.msgWarning("策略 JSON 格式不正确");
+				return false;
+			}
+			$.operate.save(prefix + "/edit", $('#form-slot-edit').serialize());
+		}
+	}
+</script>
+</body>
+</html>

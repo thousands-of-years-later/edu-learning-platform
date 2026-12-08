@@ -209,6 +209,27 @@ function applyPath(url) {
     }
 }
 
+/**
+ * 首页卡片按完整 URL 打开页签。
+ * 顶部菜单的 href 只有 /audit，而卡片可能带 ?auditStatus=PENDING；
+ * 直接按带参数的 URL 找菜单会匹配不到。这里临时把菜单 href 换成完整 URL，
+ * 复用菜单点击逻辑打开页签后再还原，保证查询参数一起带进 iframe。
+ */
+function openAdminMenuTab(url) {
+	var path = url.split('?')[0];
+	var $link = $('#topMenu a.menuItem[href$="' + path + '"], #side-menu a.menuItem[href$="' + path + '"]').first();
+	if (!$link.length) {
+		$link = $('a.menuItem[href$="' + path + '"]').first();
+	}
+	if (!$link.length) {
+		return false;
+	}
+	var original = $link.attr('href');
+	$link.attr('href', url).trigger('click');
+	$link.attr('href', original);
+	return false;
+}
+
 //默认激活页签（首页）
 function tabActive() {
     var $mainTab = $('.menuTab[data-id="' + ctx + 'system/main"]');

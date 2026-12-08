@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
-from . import config
+from . import config, runtime_config
 
 
 class LlmError(RuntimeError):
@@ -31,25 +31,28 @@ async def _post_with_retry(url: str, headers: Dict[str, str], payload: Dict[str,
 async def chat(
     messages: List[Dict[str, Any]],
     temperature: float = 0.2,
-    max_tokens: int = 1200,
+    max_tokens: Optional[int] = None,
 ) -> str:
-    config.require("DEEPSEEK_API_KEY", config.DEEPSEEK_API_KEY)
+    settings = await runtime_config.get_llm_config()
+    api_key = settings["api_key"]
+    if not api_key:
+        raise LlmError("智能体未配置 API Key，请在后台“系统管理 -> 智能体管理”中填写")
+    payload: Dict[str, Any] = {
+        "model": settings["model"],
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens or settings["max_tokens"],
+        "stream": False,
+    }
+    if str(settings["model"]).startswith("deepseek"):
+        payload["thinking"] = {"type": "disabled"}
     data = await _post_with_retry(
-        f"{config.DEEPSEEK_BASE_URL}/chat/completions",
+        f"{settings['base_url']}/chat/completions",
         {
-            "Authorization": f"Bearer {config.DEEPSEEK_API_KEY}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
-        {
-            "model": config.DEEPSEEK_MODEL,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-            "stream": False,
-            # deepseek-flash 默认开启思考模式，思考 token 也计入 max_tokens；
-            # 课程问答不需要思维链，关掉避免被截断和延迟翻倍
-            "thinking": {"type": "disabled"},
-        },
+        payload,
     )
     try:
         return data["choices"][0]["message"]["content"] or ""
@@ -61,25 +64,29 @@ async def chat_tools(
     messages: List[Dict[str, Any]],
     tools: List[Dict[str, Any]],
     temperature: float = 0.2,
-    max_tokens: int = 1500,
+    max_tokens: Optional[int] = None,
 ) -> Dict[str, Any]:
     """function calling：返回完整的 assistant message（可能含 tool_calls）。"""
-    config.require("DEEPSEEK_API_KEY", config.DEEPSEEK_API_KEY)
+    settings = await runtime_config.get_llm_config()
+    api_key = settings["api_key"]
+    if not api_key:
+        raise LlmError("智能体未配置 API Key，请在后台“系统管理 -> 智能体管理”中填写")
     payload: Dict[str, Any] = {
-        "model": config.DEEPSEEK_MODEL,
+        "model": settings["model"],
         "messages": messages,
         "temperature": temperature,
-        "max_tokens": max_tokens,
+        "max_tokens": max_tokens or settings["max_tokens"],
         "stream": False,
-        "thinking": {"type": "disabled"},
     }
+    if str(settings["model"]).startswith("deepseek"):
+        payload["thinking"] = {"type": "disabled"}
     if tools:
         payload["tools"] = tools
         payload["tool_choice"] = "auto"
     data = await _post_with_retry(
-        f"{config.DEEPSEEK_BASE_URL}/chat/completions",
+        f"{settings['base_url']}/chat/completions",
         {
-            "Authorization": f"Bearer {config.DEEPSEEK_API_KEY}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
         payload,
@@ -93,26 +100,29 @@ async def chat_tools(
 async def chat_stream(
     messages: List[Dict[str, Any]],
     temperature: float = 0.2,
-    max_tokens: int = 1200,
+    max_tokens: Optional[int] = None,
 ):
     """流式调用 DeepSeek，逐段 yield 文本增量。"""
-    config.require("DEEPSEEK_API_KEY", config.DEEPSEEK_API_KEY)
+    settings = await runtime_config.get_llm_config()
+    api_key = settings["api_key"]
+    if not api_key:
+        raise LlmError("智能体未配置 API Key，请在后台“系统管理 -> 智能体管理”中填写")
     headers = {
-        "Authorization": f"Bearer {config.DEEPSEEK_API_KEY}",
+        "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
     payload = {
-        "model": config.DEEPSEEK_MODEL,
+        "model": settings["model"],
         "messages": messages,
         "temperature": temperature,
-        "max_tokens": max_tokens,
+        "max_tokens": max_tokens or settings["max_tokens"],
         "stream": True,
-        # 与非流式保持一致：关闭思考模式
-        "thinking": {"type": "disabled"},
     }
+    if str(settings["model"]).startswith("deepseek"):
+        payload["thinking"] = {"type": "disabled"}
     timeout = httpx.Timeout(connect=10.0, read=120.0, write=30.0, pool=10.0)
     async with httpx.AsyncClient(timeout=timeout) as client:
-        async with client.stream("POST", f"{config.DEEPSEEK_BASE_URL}/chat/completions",
+        async with client.stream("POST", f"{settings['base_url']}/chat/completions",
                                  headers=headers, json=payload) as response:
             if response.status_code >= 400:
                 body = await response.aread()

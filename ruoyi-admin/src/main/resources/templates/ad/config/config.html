@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
+<head>
+	<th:block th:include="include :: header('广告配置')" />
+</head>
+<body class="gray-bg">
+<div class="wrapper wrapper-content animated fadeInRight ibox-content">
+
+	<div class="alert alert-info">
+		<strong>当前线上版本：</strong>
+		<span th:if="${published != null}" th:text="'v' + ${published.version} + '（发布时间 ' + ${published.publishTime} + '）'">v1</span>
+		<span th:if="${published == null}">尚未发布，客户端会使用默认配置</span>
+		&nbsp;&nbsp;|&nbsp;&nbsp;
+		<strong>草稿版本：</strong><span th:text="'v' + ${draft.version}">v2</span>
+		<div style="margin-top:6px;color:#888">
+			修改后先保存草稿，确认无误再发布。发布后旧版本自动归档，客户端按 ttlSeconds 缓存，最长 5 分钟内生效。
+		</div>
+	</div>
+
+	<form class="form-horizontal m" id="form-ad-config">
+		<h4 class="form-header">全局开关与频控</h4>
+		<div class="form-group">
+			<label class="col-sm-3 control-label">广告总开关：</label>
+			<div class="col-sm-8">
+				<div class="radio-box">
+					<input type="radio" id="globalOn" name="globalEnabled" value="true" th:checked="${draft.globalEnabled == null or draft.globalEnabled}">
+					<label for="globalOn">开启</label>
+				</div>
+				<div class="radio-box">
+					<input type="radio" id="globalOff" name="globalEnabled" value="false" th:checked="${draft.globalEnabled != null and !draft.globalEnabled}">
+					<label for="globalOff">关闭</label>
+				</div>
+				<div class="help-block">关闭后客户端不再展示任何广告，但领奖接口仍按广告位策略校验。</div>
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label">视频广告自动播放：</label>
+			<div class="col-sm-8">
+				<div class="radio-box">
+					<input type="radio" id="autoOn" name="autoPlayEnabled" value="true" th:checked="${draft.autoPlayEnabled == null or draft.autoPlayEnabled}">
+					<label for="autoOn">开启</label>
+				</div>
+				<div class="radio-box">
+					<input type="radio" id="autoOff" name="autoPlayEnabled" value="false" th:checked="${draft.autoPlayEnabled != null and !draft.autoPlayEnabled}">
+					<label for="autoOff">关闭</label>
+				</div>
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label">最小间隔（秒）：</label>
+			<div class="col-sm-3">
+				<input class="form-control" type="number" min="0" name="minIntervalSeconds" th:value="${draft.minIntervalSeconds}">
+			</div>
+			<label class="col-sm-2 control-label">单次会话上限：</label>
+			<div class="col-sm-3">
+				<input class="form-control" type="number" min="0" name="maxPerSession" th:value="${draft.maxPerSession}">
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label">每日上限：</label>
+			<div class="col-sm-3">
+				<input class="form-control" type="number" min="0" name="maxPerDay" th:value="${draft.maxPerDay}">
+			</div>
+			<label class="col-sm-2 control-label">缓存有效期（秒）：</label>
+			<div class="col-sm-3">
+				<input class="form-control" type="number" min="60" max="86400" name="ttlSeconds" th:value="${draft.ttlSeconds}" required>
+			</div>
+		</div>
+
+		<h4 class="form-header">灰度发布</h4>
+		<div class="form-group">
+			<label class="col-sm-3 control-label">最低 App 版本：</label>
+			<div class="col-sm-3">
+				<input class="form-control" type="text" name="minAppVersion" th:value="${draft.minAppVersion}" placeholder="如 1.0.0，留空不限制">
+			</div>
+			<label class="col-sm-2 control-label">最高 App 版本：</label>
+			<div class="col-sm-3">
+				<input class="form-control" type="text" name="maxAppVersion" th:value="${draft.maxAppVersion}" placeholder="留空不限制">
+			</div>
+		</div>
+		<div class="form-group">
+			<label class="col-sm-3 control-label">渠道：</label>
+			<div class="col-sm-3">
+				<input class="form-control" type="text" name="channel" th:value="${draft.channel}" placeholder="留空表示全渠道">
+			</div>
+			<label class="col-sm-2 control-label">灰度比例（%）：</label>
+			<div class="col-sm-3">
+				<input class="form-control" type="number" min="0" max="100" name="percent" th:value="${draft.percent}">
+			</div>
+		</div>
+
+		<div class="form-group">
+			<label class="col-sm-3 control-label">发布备注：</label>
+			<div class="col-sm-8">
+				<textarea name="remark" class="form-control" th:text="${draft.remark}" placeholder="本次改了什么，便于回滚时辨认"></textarea>
+			</div>
+		</div>
+
+		<div class="form-group">
+			<div class="col-sm-offset-3 col-sm-8">
+				<a class="btn btn-primary" onclick="saveDraft()" shiro:hasPermission="ad:config:edit"><i class="fa fa-save"></i> 保存草稿</a>
+				<a class="btn btn-danger" onclick="publishConfig()" shiro:hasPermission="ad:config:publish"><i class="fa fa-cloud-upload"></i> 发布</a>
+			</div>
+		</div>
+	</form>
+
+	<h4 class="form-header">版本历史</h4>
+	<div class="table-responsive">
+		<table class="table table-striped table-bordered table-hover">
+			<thead>
+			<tr>
+				<th>版本</th>
+				<th>状态</th>
+				<th>缓存有效期</th>
+				<th>发布人</th>
+				<th>发布时间</th>
+				<th>备注</th>
+				<th>操作</th>
+			</tr>
+			</thead>
+			<tbody>
+			<tr th:each="h : ${history}">
+				<td th:text="'v' + ${h.version}">v1</td>
+				<td>
+					<span th:if="${h.status == 'PUBLISHED'}" class="label label-success">已发布</span>
+					<span th:if="${h.status == 'DRAFT'}" class="label label-warning">草稿</span>
+					<span th:if="${h.status == 'ARCHIVED'}" class="label label-default">已归档</span>
+				</td>
+				<td th:text="${h.ttlSeconds} + ' 秒'">300 秒</td>
+				<td th:text="${h.publishBy} ?: '-'">-</td>
+				<td th:text="${h.publishTime != null ? #dates.format(h.publishTime, 'yyyy-MM-dd HH:mm:ss') : '-'}">-</td>
+				<td th:text="${h.remark} ?: '-'">-</td>
+				<td>
+					<a class="btn btn-warning btn-xs" th:if="${h.status != 'DRAFT'}"
+					   th:onclick="'rollback(' + ${h.configId} + ')'" shiro:hasPermission="ad:config:publish">
+						<i class="fa fa-undo"></i> 回滚并发布
+					</a>
+					<span th:if="${h.status == 'DRAFT'}" class="text-muted">当前草稿</span>
+				</td>
+			</tr>
+			<tr th:if="${#lists.isEmpty(history)}">
+				<td colspan="7" class="text-center text-muted">暂无版本记录</td>
+			</tr>
+			</tbody>
+		</table>
+	</div>
+</div>
+<th:block th:include="include :: footer" />
+<script type="text/javascript">
+	var prefix = ctx + "ad/config";
+
+	function saveDraft() {
+		$.ajax({
+			type: "post",
+			url: prefix + "/save",
+			data: $("#form-ad-config").serialize(),
+			success: function (rsp) {
+				if (rsp.code == 0) {
+					$.modal.msgSuccess(rsp.msg);
+					setTimeout(function () { location.reload(); }, 800);
+				} else {
+					$.modal.alertError(rsp.msg);
+				}
+			}
+		});
+	}
+
+	function publishConfig() {
+		$.modal.confirm("发布后线上立即生效，旧版本自动归档。确认发布？", function () {
+			$.ajax({
+				type: "post",
+				url: prefix + "/publish",
+				success: function (rsp) {
+					if (rsp.code == 0) {
+						$.modal.msgSuccess(rsp.msg);
+						setTimeout(function () { location.reload(); }, 800);
+					} else {
+						$.modal.alertError(rsp.msg);
+					}
+				}
+			});
+		});
+	}
+
+	function rollback(configId) {
+		$.modal.confirm("将把该历史版本的内容复制为当前草稿，并立即发布为新版本。确认回滚？", function () {
+			$.ajax({
+				type: "post",
+				url: prefix + "/rollback",
+				data: {configId: configId},
+				success: function (rsp) {
+					if (rsp.code == 0) {
+						$.modal.msgSuccess(rsp.msg);
+						setTimeout(function () { location.reload(); }, 800);
+					} else {
+						$.modal.alertError(rsp.msg);
+					}
+				}
+			});
+		});
+	}
+</script>
+</body>
+</html>

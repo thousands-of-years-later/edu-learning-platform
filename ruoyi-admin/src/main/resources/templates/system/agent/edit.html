@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:include="include :: header('修改智能体')" />
+</head>
+<body class="white-bg">
+<div class="wrapper wrapper-content animated fadeInRight ibox-content">
+    <form class="form-horizontal m" id="form-agent-edit">
+        <input name="agentId" th:value="${agent.agentId}" type="hidden">
+        <div class="form-group">
+            <label class="col-sm-2 control-label is-required">智能体名称：</label>
+            <div class="col-sm-10">
+                <input id="agentName" name="agentName" class="form-control" type="text" maxlength="64" th:value="${agent.agentName}" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label is-required">智能体标识：</label>
+            <div class="col-sm-10">
+                <input id="agentCode" name="agentCode" class="form-control" type="text" maxlength="64" th:value="${agent.agentCode}" required>
+                <div class="help-block">英文唯一标识，修改后请确认调用方仍能匹配</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label is-required">模型名称：</label>
+            <div class="col-sm-10">
+                <input id="modelName" name="modelName" class="form-control" type="text" maxlength="128" th:value="${agent.modelName}" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label is-required">基础URL：</label>
+            <div class="col-sm-10">
+                <input id="baseUrl" name="baseUrl" class="form-control" type="text" maxlength="255" th:value="${agent.baseUrl}" required>
+                <div class="help-block">OpenAI 兼容接口地址，不要带 /chat/completions</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">API Key：</label>
+            <div class="col-sm-10">
+                <div class="form-control-static">
+                    当前：
+                    <code th:if="${agent.apiKeyMasked != null and agent.apiKeyMasked != ''}" th:text="${agent.apiKeyMasked}"></code>
+                    <span class="text-muted" th:if="${agent.apiKeyMasked == null or agent.apiKeyMasked == ''}">未配置（使用环境变量）</span>
+                </div>
+                <input id="apiKey" name="apiKey" class="form-control" type="password" maxlength="512" autocomplete="new-password" placeholder="留空表示不修改">
+                <div class="help-block">出于安全考虑不回显明文；只有填写新值时才覆盖</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">上下文长度：</label>
+            <div class="col-sm-10">
+                <input id="contextWindow" name="contextWindow" class="form-control" type="number" min="1" th:value="${agent.contextWindow}">
+                <div class="help-block">模型可接收的上下文窗口，单位 tokens</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">单次回复上限：</label>
+            <div class="col-sm-10">
+                <input id="maxTokens" name="maxTokens" class="form-control" type="number" min="1" th:value="${agent.maxTokens}">
+                <div class="help-block">单次调用生成的最大 tokens</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">设为默认：</label>
+            <div class="col-sm-10">
+                <div class="radio-box">
+                    <input type="radio" id="isDefault1" name="isDefault" value="1" th:checked="${agent.isDefault == '1'}">
+                    <label for="isDefault1">是</label>
+                </div>
+                <div class="radio-box">
+                    <input type="radio" id="isDefault0" name="isDefault" value="0" th:checked="${agent.isDefault != '1'}">
+                    <label for="isDefault0">否</label>
+                </div>
+                <div class="help-block">系统运行时优先使用默认智能体</div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">状态：</label>
+            <div class="col-sm-10">
+                <div class="radio-box" th:each="dict : ${@dict.getType('sys_normal_disable')}">
+                    <input type="radio" th:id="${dict.dictCode}" name="status" th:value="${dict.dictValue}" th:checked="${dict.dictValue == agent.status}">
+                    <label th:for="${dict.dictCode}" th:text="${dict.dictLabel}"></label>
+                </div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="col-sm-2 control-label">备注：</label>
+            <div class="col-sm-10">
+                <textarea id="remark" name="remark" class="form-control" maxlength="500" th:text="${agent.remark}"></textarea>
+            </div>
+        </div>
+    </form>
+</div>
+<th:block th:include="include :: footer" />
+<script type="text/javascript">
+    var prefix = ctx + "system/agent";
+
+    $("#form-agent-edit").validate({
+        onkeyup: false,
+        rules: {
+            agentName: { required: true, maxlength: 64 },
+            agentCode: { required: true, maxlength: 64 },
+            modelName: { required: true, maxlength: 128 },
+            baseUrl: { required: true, maxlength: 255 },
+            contextWindow: { digits: true, min: 1 },
+            maxTokens: { digits: true, min: 1 }
+        },
+        focusCleanup: true
+    });
+
+    function submitHandler() {
+        if ($.validate.form()) {
+            $.operate.save(prefix + "/edit", $('#form-agent-edit').serialize());
+        }
+    }
+</script>
+</body>
+</html>

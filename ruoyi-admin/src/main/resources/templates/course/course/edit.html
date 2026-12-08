@@ -17,11 +17,22 @@
 			<div class="form-group">
 				<label class="col-sm-3 control-label">所属类别：</label>
 				<div class="col-sm-8">
-					<select name="categoryId" class="form-control">
-						<option value="">无</option>
-						<option th:each="c : ${categories}" th:text="${c.categoryName}" th:value="${c.categoryId}"
-								th:selected="${c.categoryId == course.categoryId}"></option>
-					</select>
+					<div class="row">
+						<div class="col-sm-4">
+							<select id="categoryLevel1" class="form-control"></select>
+						</div>
+						<div class="col-sm-4">
+							<select id="categoryLevel2" class="form-control" disabled></select>
+						</div>
+						<div class="col-sm-4">
+							<select id="categoryLevel3" class="form-control" disabled></select>
+						</div>
+					</div>
+					<input type="hidden" name="categoryId" id="categoryId" th:value="${course.categoryId}"/>
+					<div class="help-block">
+						课程挂到三级类别；没有合适的类别可以直接
+						<a href="javascript:void(0)" onclick="addCategory()">新增类别</a>
+					</div>
 				</div>
 			</div>
 			<div class="form-group">
@@ -58,23 +69,27 @@
 				</div>
 			</div>
 			<div class="form-group">
-				<label class="col-sm-3 control-label">点赞/收藏/评论：</label>
+				<label class="col-sm-3 control-label">点赞/收藏/评论（只读）：</label>
 				<div class="col-sm-3">
-					<input class="form-control" type="text" name="likeCount" id="likeCount" th:field="*{likeCount}">
+					<input class="form-control" type="text" name="likeCount" id="likeCount" th:field="*{likeCount}" readonly style="background:#f5f5f5;cursor:not-allowed;" title="由用户行为统计，不支持后台修改">
 				</div>
 				<div class="col-sm-3">
-					<input class="form-control" type="text" name="favoriteCount" id="favoriteCount" th:field="*{favoriteCount}">
+					<input class="form-control" type="text" name="favoriteCount" id="favoriteCount" th:field="*{favoriteCount}" readonly style="background:#f5f5f5;cursor:not-allowed;" title="由用户行为统计，不支持后台修改">
 				</div>
 				<div class="col-sm-2">
-					<input class="form-control" type="text" name="commentCount" id="commentCount" th:field="*{commentCount}">
+					<input class="form-control" type="text" name="commentCount" id="commentCount" th:field="*{commentCount}" readonly style="background:#f5f5f5;cursor:not-allowed;" title="由用户行为统计，不支持后台修改">
 				</div>
 			</div>
 			<div class="form-group">
 				<label class="col-sm-3 control-label">状态：</label>
 				<div class="col-sm-8">
-					<div class="radio-box" th:each="dict : ${@dict.getType('sys_normal_disable')}">
-						<input type="radio" th:id="${dict.dictCode}" name="status" th:value="${dict.dictValue}" th:field="*{status}">
-						<label th:for="${dict.dictCode}" th:text="${dict.dictLabel}"></label>
+					<div class="radio-box">
+						<input type="radio" id="status0" name="status" value="0" th:checked="${course.status == '0'}">
+						<label for="status0">正常</label>
+					</div>
+					<div class="radio-box">
+						<input type="radio" id="status1" name="status" value="1" th:checked="${course.status == '1'}">
+						<label for="status1">下架</label>
 					</div>
 				</div>
 			</div>
@@ -88,8 +103,123 @@
 	</div>
 	<th:block th:include="include :: footer" />
 	<th:block th:include="include :: bootstrap-fileinput-js" />
-	<script type="text/javascript">
+	<script type="text/javascript" th:inline="javascript">
 		var prefix = ctx + "course/course";
+		var categoryData = /*[[${categories}]]*/ [];
+		var selectedCategoryId = /*[[${course.categoryId}]]*/ '';
+
+		function categoryById(id) {
+			if (id === null || id === undefined || id === '') {
+				return null;
+			}
+			for (var i = 0; i < categoryData.length; i++) {
+				if (String(categoryData[i].categoryId) === String(id)) {
+					return categoryData[i];
+				}
+			}
+			return null;
+		}
+
+		function categoryChildren(parentId) {
+			var rows = [];
+			for (var i = 0; i < categoryData.length; i++) {
+				if (String(categoryData[i].parentId || 0) === String(parentId || 0)) {
+					rows.push(categoryData[i]);
+				}
+			}
+			return rows;
+		}
+
+		function fillCategorySelect(selector, rows, placeholder) {
+			var $select = $(selector);
+			$select.empty().append($('<option>').val('').text(placeholder));
+			for (var i = 0; i < rows.length; i++) {
+				$select.append($('<option>').val(rows[i].categoryId).text(rows[i].categoryName));
+			}
+			$select.prop('disabled', rows.length === 0);
+		}
+
+		function categoryPath(categoryId) {
+			var path = [];
+			var current = categoryById(categoryId);
+			var guard = 0;
+			while (current && guard < 5) {
+				path.unshift(current);
+				current = categoryById(current.parentId);
+				guard++;
+			}
+			return path;
+		}
+
+		function renderCategoryPath(categoryId) {
+			var path = categoryPath(categoryId);
+			fillCategorySelect('#categoryLevel1', categoryChildren(0), '一级类别');
+			fillCategorySelect('#categoryLevel2', [], '二级类别');
+			fillCategorySelect('#categoryLevel3', [], '三级类别');
+			if (path[0]) {
+				$('#categoryLevel1').val(path[0].categoryId);
+				fillCategorySelect('#categoryLevel2', categoryChildren(path[0].categoryId), '二级类别');
+			}
+			if (path[1]) {
+				$('#categoryLevel2').val(path[1].categoryId);
+				fillCategorySelect('#categoryLevel3', categoryChildren(path[1].categoryId), '三级类别');
+			}
+			if (path[2]) {
+				$('#categoryLevel3').val(path[2].categoryId);
+			}
+		}
+
+		function addCategory() {
+			var parentId = $('#categoryLevel2').val() || $('#categoryLevel1').val() || 0;
+			var parent = parentId === 0 ? '一级类别' : (categoryById(parentId) || {}).categoryName;
+			layer.prompt({
+				title: '在「' + parent + '」下新增类别',
+				formType: 0,
+				maxlength: 50
+			}, function(value, index) {
+				var name = $.common.trim(value);
+				if (name === '') {
+					layer.msg('请输入类别名称');
+					return;
+				}
+				$.ajax({
+					url: ctx + 'course/category/quickAdd',
+					type: 'post',
+					dataType: 'json',
+					data: { categoryName: name, parentId: parentId },
+					success: function(result) {
+						if (result.code === 0) {
+							layer.close(index);
+							categoryData.push(result.data);
+							renderCategoryPath(result.data.categoryId);
+							$('#categoryId').val(result.data.level === 3 ? result.data.categoryId : '');
+							layer.msg('类别已新增');
+						} else {
+							layer.msg(result.msg || '新增失败');
+						}
+					},
+					error: function() {
+						layer.msg('新增失败，请稍后重试');
+					}
+				});
+			});
+		}
+
+		$('#categoryLevel1').on('change', function() {
+			$('#categoryId').val('');
+			fillCategorySelect('#categoryLevel2', categoryChildren(this.value), '二级类别');
+			fillCategorySelect('#categoryLevel3', [], '三级类别');
+		});
+		$('#categoryLevel2').on('change', function() {
+			$('#categoryId').val('');
+			fillCategorySelect('#categoryLevel3', categoryChildren(this.value), '三级类别');
+		});
+		$('#categoryLevel3').on('change', function() {
+			$('#categoryId').val(this.value);
+		});
+		$(function() {
+			renderCategoryPath(selectedCategoryId);
+		});
 
 		$("#coverFile").fileinput({
             uploadUrl: ctx + 'common/upload',
@@ -145,6 +275,10 @@
 		function submitHandler() {
 			if ($.common.isEmpty($("#coverUrl").val())) {
 				$.modal.msgWarning("请先上传封面图片");
+				return false;
+			}
+			if ($('#categoryLevel1').val() && !$('#categoryId').val()) {
+				$.modal.msgWarning("请选择到三级类别，或将所属类别清空");
 				return false;
 			}
 	        if ($.validate.form()) {

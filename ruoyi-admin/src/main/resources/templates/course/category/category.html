@@ -56,6 +56,7 @@
 		var addFlag = /*[[${@permission.hasPermi('course:category:add')}]]*/ "";
 		var editFlag = /*[[${@permission.hasPermi('course:category:edit')}]]*/ "";
 		var removeFlag = /*[[${@permission.hasPermi('course:category:remove')}]]*/ "";
+		var requestFlag = /*[[${@permission.hasPermi('course:category:remove:request')}]]*/ "";
 		var datas = /*[[${@dict.getType('sys_normal_disable')}]]*/ [];
 		var prefix = ctx + "course/category";
 
@@ -117,13 +118,41 @@
 		                if (row.level != null && row.level < 3) {
 		                    actions.push('<a class="btn btn-info btn-xs ' + addFlag + '" href="javascript:void(0)" onclick="$.operate.add(\'' + row.categoryId + '\')"><i class="fa fa-plus"></i>新增子类</a> ');
 		                }
-		                actions.push('<a class="btn btn-danger btn-xs ' + removeFlag + '" href="javascript:void(0)" onclick="$.operate.remove(\'' + row.categoryId + '\')"><i class="fa fa-remove"></i>删除</a>');
+		                if (removeFlag === '') {
+		                    actions.push('<a class="btn btn-danger btn-xs" href="javascript:void(0)" onclick="removeCategory(\'' + row.categoryId + '\')"><i class="fa fa-remove"></i>删除</a>');
+		                } else if (requestFlag === '') {
+		                    actions.push('<a class="btn btn-warning btn-xs" href="javascript:void(0)" onclick="requestRemove(\'' + row.categoryId + '\')"><i class="fa fa-paper-plane"></i>申请删除</a>');
+		                }
 		                return actions.join('');
 		            }
 		        }]
 		    };
 		    $.treeTable.init(options);
 		});
+
+		function removeCategory(categoryId) {
+			$.modal.confirm("确定删除该条课程类别信息吗？", function() {
+				$.operate.post(prefix + "/remove", { ids: categoryId }, function() {
+					$.treeTable.refresh();
+				});
+			});
+		}
+
+		function requestRemove(categoryId) {
+			layer.prompt({
+				title: '申请删除该课程类别，请填写原因',
+				formType: 2
+			}, function(text, index) {
+				if (!text || !text.trim()) {
+					layer.msg('请填写申请删除的原因');
+					return;
+				}
+				$.operate.post(prefix + "/request/remove", { categoryId: categoryId, reason: text }, function() {
+					layer.close(index);
+					$.treeTable.refresh();
+				});
+			});
+		}
 	</script>
 </body>
 </html>

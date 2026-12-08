@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.AgentConfigMapper">
+
+    <resultMap type="AgentConfig" id="AgentConfigResult">
+        <id     property="agentId"       column="agent_id"       />
+        <result property="agentName"     column="agent_name"     />
+        <result property="agentCode"     column="agent_code"     />
+        <result property="modelName"     column="model_name"     />
+        <result property="baseUrl"       column="base_url"       />
+        <result property="apiKey"        column="api_key"        />
+        <result property="contextWindow" column="context_window" />
+        <result property="maxTokens"     column="max_tokens"     />
+        <result property="status"        column="status"         />
+        <result property="isDefault"     column="is_default"     />
+        <result property="remark"        column="remark"         />
+        <result property="createBy"      column="create_by"      />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"      column="update_by"      />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <sql id="selectAgentConfigVo">
+        select agent_id, agent_name, agent_code, model_name, base_url, api_key,
+               context_window, max_tokens, status, is_default, remark,
+               create_by, create_time, update_by, update_time
+        from sys_agent_config
+    </sql>
+
+    <select id="selectAgentConfigById" parameterType="Long" resultMap="AgentConfigResult">
+        <include refid="selectAgentConfigVo"/>
+        where agent_id = #{agentId}
+    </select>
+
+    <select id="selectDefaultAgentConfig" resultMap="AgentConfigResult">
+        <include refid="selectAgentConfigVo"/>
+        where status = '0'
+        order by is_default desc, agent_id asc
+        limit 1
+    </select>
+
+    <select id="selectAgentConfigList" parameterType="AgentConfig" resultMap="AgentConfigResult">
+        <include refid="selectAgentConfigVo"/>
+        <where>
+            <if test="agentName != null and agentName != ''">
+                and agent_name like concat('%', #{agentName}, '%')
+            </if>
+            <if test="agentCode != null and agentCode != ''">
+                and agent_code like concat('%', #{agentCode}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                and status = #{status}
+            </if>
+        </where>
+        order by is_default desc, agent_id asc
+    </select>
+
+    <insert id="insertAgentConfig" parameterType="AgentConfig" useGeneratedKeys="true" keyProperty="agentId">
+        insert into sys_agent_config
+        (agent_name, agent_code, model_name, base_url, api_key, context_window, max_tokens,
+         status, is_default, remark, create_by, create_time)
+        values
+        (#{agentName}, #{agentCode}, #{modelName}, #{baseUrl}, #{apiKey}, #{contextWindow}, #{maxTokens},
+         #{status}, #{isDefault}, #{remark}, #{createBy}, sysdate())
+    </insert>
+
+    <update id="updateAgentConfig" parameterType="AgentConfig">
+        update sys_agent_config
+        <set>
+            <if test="agentName != null and agentName != ''">agent_name = #{agentName},</if>
+            <if test="agentCode != null and agentCode != ''">agent_code = #{agentCode},</if>
+            <if test="modelName != null and modelName != ''">model_name = #{modelName},</if>
+            <if test="baseUrl != null and baseUrl != ''">base_url = #{baseUrl},</if>
+            <if test="apiKey != null">api_key = #{apiKey},</if>
+            <if test="contextWindow != null">context_window = #{contextWindow},</if>
+            <if test="maxTokens != null">max_tokens = #{maxTokens},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            <if test="isDefault != null and isDefault != ''">is_default = #{isDefault},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>
+            update_time = sysdate()
+        </set>
+        where agent_id = #{agentId}
+    </update>
+
+    <delete id="deleteAgentConfigByIds" parameterType="Long">
+        delete from sys_agent_config where agent_id in
+        <foreach collection="array" item="agentId" open="(" separator="," close=")">
+            #{agentId}
+        </foreach>
+    </delete>
+
+    <update id="clearDefault">
+        update sys_agent_config set is_default = '0'
+    </update>
+
+    <update id="setDefault" parameterType="Long">
+        update sys_agent_config set is_default = '1' where agent_id = #{agentId}
+    </update>
+</mapper>

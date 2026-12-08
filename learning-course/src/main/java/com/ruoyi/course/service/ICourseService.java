@@ -99,6 +99,9 @@ public interface ICourseService
      */
     public int updateCourse(Course course);
 
+    /** 批量修改课程上下架状态：0 上架（正常）/ 1 下架，不改审核状态 */
+    public int updateCourseStatus(String ids, String status, String updateBy);
+
     /**
      * 批量逻辑删除课程，同时级联删除其下章节与视频
      *

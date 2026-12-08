@@ -44,7 +44,12 @@ public class ApiTokenFilter implements Filter
      * logout 也在里面：Token 已经过期时，「退出登录」也应该能成功
      * （删不到就算了，接口做成幂等的），否则客户端会卡在退不出去的状态。
      */
-    private static final List<String> WHITE_LIST = Arrays.asList("/api/v1/login", "/api/v1/register", "/api/v1/logout");
+    private static final List<String> WHITE_LIST = Arrays.asList(
+            "/api/v1/login",
+            "/api/v1/register",
+            "/api/v1/logout",
+            "/api/v1/password/forgot/code",
+            "/api/v1/password/forgot/reset");
 
     /**
      * 免登录白名单（前缀匹配）

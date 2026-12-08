@@ -75,6 +75,24 @@ user:
     # 密码错误{maxRetryCount}次锁定10分钟
     maxRetryCount: 5
 
+# 忘记密码
+app:
+  password-reset:
+    # 验证码有效期（秒）
+    code-expire-seconds: ${PASSWORD_RESET_CODE_EXPIRE_SECONDS:600}
+    # 同一手机号两次发送的最小间隔（秒）
+    resend-interval-seconds: ${PASSWORD_RESET_RESEND_INTERVAL_SECONDS:60}
+    # 同一验证码最多输错次数
+    max-attempts: ${PASSWORD_RESET_MAX_ATTEMPTS:5}
+    # 同一手机号 1 小时内最多申请次数
+    max-per-hour: ${PASSWORD_RESET_MAX_PER_HOUR:5}
+    # 验证码摘要附加密钥；生产环境务必通过环境变量注入
+    hash-secret: ${PASSWORD_RESET_HASH_SECRET:}
+    # 联调开关：true 时 /forgot/code 会额外返回 devCode；上线必须为 false
+    dev-return-code: ${PASSWORD_RESET_DEV_RETURN_CODE:false}
+    # 发送通道：log=只写日志（默认，开发用）；接入短信后改成对应实现的标识
+    sms-provider: ${PASSWORD_RESET_SMS_PROVIDER:log}
+
 # Spring配置
 spring:
   jackson:

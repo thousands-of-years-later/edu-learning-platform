@@ -328,6 +328,28 @@ CREATE TABLE `learning_api_token` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `learning_password_reset_code`
+--
+
+DROP TABLE IF EXISTS `learning_password_reset_code`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `learning_password_reset_code` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `phone` varchar(11) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '手机号（登录账号）',
+  `code_hash` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '验证码 SHA-256 摘要',
+  `expire_time` datetime NOT NULL COMMENT '过期时间',
+  `used` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否已使用（0未使用 1已使用）',
+  `attempts` int NOT NULL DEFAULT '0' COMMENT '已输错次数',
+  `request_ip` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT '' COMMENT '申请 IP',
+  `create_time` datetime NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_prc_phone_time` (`phone`,`create_time`),
+  KEY `idx_prc_expire` (`expire_time`)
+) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='忘记密码验证码表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `learning_banner`
 --
 

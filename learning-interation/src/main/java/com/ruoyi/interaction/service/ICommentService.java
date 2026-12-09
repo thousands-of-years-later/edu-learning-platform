@@ -91,6 +91,20 @@ public interface ICommentService
     public void deleteCommentByAdmin(Long commentId);
 
     /**
+     * 后台隐藏评论（举报成立时调用）
+     *
+     * 与删除的区别：不删行，只把 status 置 1，原文留作申诉复核；对外列表与评论数都不再包含它。
+     * 隐藏一级评论会级联隐藏其全部回复，并按实际影响行数修正目标的内容评论数。
+     *
+     * 幂等：已经隐藏/已删除的评论返回 hidden=false，不重复扣减、不重复通知。
+     *
+     * @param commentId 评论ID
+     * @return {hidden: 本次是否真的隐藏成功, userId: 评论作者, targetType: 所属内容类型,
+     *          targetId: 所属内容ID, count: 该内容最新评论数}；评论不存在时 hidden=false
+     */
+    public Map<String, Object> hideCommentByAdmin(Long commentId);
+
+    /**
      * 从通知定位评论（客户端点"评论/回复"通知时用）
      *
      * 一级评论按 comment_id desc 分页，这里算出目标评论所在页；

@@ -12,6 +12,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="parentId"      column="parent_id"       />
 		<result property="replyUserId"   column="reply_user_id"   />
 		<result property="content"       column="content"         />
+		<result property="status"        column="status"          />
 		<result property="delFlag"       column="del_flag"        />
 		<result property="createTime"    column="create_time"     />
 		<result property="updateTime"    column="update_time"     />
@@ -29,7 +30,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	-->
 	<sql id="selectCommentVo">
 		select c.comment_id, c.user_id, c.target_type, c.target_id, c.parent_id, c.reply_user_id,
-		       c.content, c.del_flag, c.create_time, c.update_time,
+		       c.content, c.status, c.del_flag, c.create_time, c.update_time,
 		       (select u.user_name from sys_user u where u.user_id = c.user_id) as user_name,
 		       (select u.user_name from sys_user u where u.user_id = c.reply_user_id) as reply_user_name
 		  from learning_comment c
@@ -45,6 +46,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<select id="selectCommentList" parameterType="Comment" resultMap="CommentResult">
 		<include refid="selectCommentVo"/>
 		where c.target_type = #{targetType} and c.target_id = #{targetId} and c.del_flag = '0'
+		  and c.status = '0'
 		  and c.parent_id is null
 		order by c.comment_id desc
 	</select>
@@ -56,7 +58,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	-->
 	<select id="selectRepliesByParentIds" resultMap="CommentResult">
 		<include refid="selectCommentVo"/>
-		where c.del_flag = '0' and c.parent_id in
+		where c.del_flag = '0' and c.status = '0' and c.parent_id in
 		<foreach collection="parentIds" item="pid" open="(" separator="," close=")">
 			#{pid}
 		</foreach>
@@ -65,12 +67,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<select id="countByTarget" resultType="int">
 		select count(*) from learning_comment
-		 where target_type = #{targetType} and target_id = #{targetId} and del_flag = '0'
+		 where target_type = #{targetType} and target_id = #{targetId}
+		   and del_flag = '0' and status = '0'
 	</select>
 
 	<select id="selectCommentById" parameterType="Long" resultMap="CommentResult">
 		<include refid="selectCommentVo"/>
-		where c.comment_id = #{commentId} and c.del_flag = '0'
+		where c.comment_id = #{commentId} and c.del_flag = '0' and c.status = '0'
 	</select>
 
 	<!-- 定位用：不过滤 del_flag，已删除的评论也要能返回它挂在哪个内容下 -->
@@ -87,13 +90,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		   and target_id = #{targetId}
 		   and parent_id is null
 		   and del_flag = '0'
+		   and status = '0'
 		   and comment_id &gt; #{rootId}
 	</select>
 
 	<!-- 一级评论的 parent_id / reply_user_id 写 NULL；不拆 <if>，单条语句更简单 -->
 	<insert id="insertComment" parameterType="Comment" useGeneratedKeys="true" keyProperty="commentId">
-		insert into learning_comment (user_id, target_type, target_id, content, parent_id, reply_user_id, del_flag, create_time)
-		values (#{userId}, #{targetType}, #{targetId}, #{content}, #{parentId}, #{replyUserId}, '0', sysdate())
+		insert into learning_comment (user_id, target_type, target_id, content, status, parent_id, reply_user_id, del_flag, create_time)
+		values (#{userId}, #{targetType}, #{targetId}, #{content}, '0', #{parentId}, #{replyUserId}, '0', sysdate())
 	</insert>
 
 	<!--
@@ -103,16 +107,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	-->
 	<update id="softDeleteById">
 		update learning_comment set del_flag = '2', update_time = sysdate()
-		 where comment_id = #{commentId} and user_id = #{userId} and del_flag = '0'
+		 where comment_id = #{commentId} and user_id = #{userId} and del_flag = '0' and status = '0'
 	</update>
 
 	<!--
 	  一级评论被删时级联软删其全部回复；where 带 del_flag='0'，影响行数即本次真正删掉的行数，
 	  调用方据此减计数（-(1 + 本语句影响行数)），并发下也准确。
+	  status='0'：已被举报隐藏的回复早就不计入 comment_count，这里再减一次会重复扣减。
 	-->
 	<update id="softDeleteRepliesByParentId">
 		update learning_comment set del_flag = '2', update_time = sysdate()
-		 where parent_id = #{parentId} and del_flag = '0'
+		 where parent_id = #{parentId} and del_flag = '0' and status = '0'
 	</update>
 
 	<!--
@@ -151,6 +156,22 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<update id="softDeleteByAdmin">
 		update learning_comment set del_flag = '2', update_time = sysdate()
 		 where comment_id = #{commentId} and del_flag = '0'
+	</update>
+
+	<!--
+	  举报成立的隐藏：不删行，只置 status='1'，原文留作申诉复核。
+	  where 带 status='0'：返回 1 才是「本次真正隐藏」，调用方据此减计数并发通知；
+	  已隐藏/已删除返回 0 行，避免重复扣减与重复通知。
+	-->
+	<update id="hideByAdmin">
+		update learning_comment set status = '1', update_time = sysdate()
+		 where comment_id = #{commentId} and del_flag = '0' and status = '0'
+	</update>
+
+	<!-- 一级评论被隐藏时级联隐藏其回复，返回影响行数用于修正 comment_count -->
+	<update id="hideRepliesByParentId">
+		update learning_comment set status = '1', update_time = sysdate()
+		 where parent_id = #{parentId} and del_flag = '0' and status = '0'
 	</update>
 
 	<!--

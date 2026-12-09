@@ -126,7 +126,8 @@ docker 的代理在 `/etc/docker/daemon.json`，改动前的备份在 `/root/dae
 
 ## 注意事项
 
-- `deploy/.env` 不进仓库，服务器上保留原文件，`git reset --hard` 不会删它
+- 首次部署先执行 `cp deploy/.env.example deploy/.env`、`cp agent-service/.env.example agent-service/.env`，再替换其中的 `CHANGE_ME`；两个 `.env` 都不进仓库，服务器上保留原文件，`git reset --hard` 不会删它们
+- 忘记密码相关变量已经在 `.env.example` 和 `docker-compose.yml` 中列出；当前 `PASSWORD_RESET_SMS_PROVIDER=log` 只写服务端日志，生产必须接入短信并把 `PASSWORD_RESET_DEV_RETURN_CODE` 设为 `false`
 - compose 固定使用 `-p deploy`，保证数据卷名（`deploy_mysql-data` 等）不变
 - `deploy/docker-compose.local.yml` 仅本地开发使用，服务器不加载
 - 首次切换前的完整备份：`/root/edu-smart-learning-pre-git-20261110-1457.tgz`

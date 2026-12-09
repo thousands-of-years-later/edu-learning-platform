@@ -11,6 +11,8 @@
 | 安全 | Apache Shiro 3.0.0（后台会话 + C 端 API Token） |
 | 持久层 | MyBatis、MySQL 8.0 |
 | 缓存/中间件 | Redis（Docker 编排中包含） |
+| 文件存储 | 阿里云 OSS（可关闭，回退本地 `uploadPath`） |
+| 智能体 | Python 3.12 + FastAPI（独立 `agent-service`） |
 | 构建 | Maven（多模块） |
 | 部署 | Docker Compose |
 
@@ -24,25 +26,28 @@
 | `ruoyi-system` | 若依系统管理（用户、角色、菜单、字典等） |
 | `ruoyi-quartz` | 定时任务 |
 | `ruoyi-generator` | 代码生成 |
-| `learning-course` | 课程、章节、课程视频 |
+| `learning-course` | 课程、章节、课程视频、课程下架/批量下架 |
 | `learning-video` | 短视频 |
 | `learning-community` | 社区论坛：帖子、话题、分类、关注、违禁词 |
 | `learning-interation` | 互动：评论、点赞、收藏、通知 |
 | `learning-user` | C 端用户、学习记录、积分、签到、通知 |
 | `learning-api` | C 端 API（`/api/v1/**`）与 Token 鉴权 |
-| `shopping` | 积分商城：商品、分类、订单、地址、兑换码 |
+| `shopping` | 商城：积分商品、课程购物车/订单、收货地址、兑换码 |
 
 ## 主要功能
 
 - **课程学习**：课程列表、章节、视频播放、学习进度、学习时长统计
+- **课程交易**：课程购物车、订单确认、支付回调更新订单状态、课程下架/批量下架、课程删除申请审核
 - **社区论坛**：发帖 / 列表 / 详情 / 评论 / 点赞收藏、话题、违禁词拦截、帖子审核
 - **实时推送**：WebSocket 推送新帖、新评论、点赞收藏变化
 - **用户体系**：C 端登录注册、Token 鉴权、个人资料、关注
+- **账号安全**：登录态改密、忘记密码验证码申请/重置
 - **积分体系**：签到、积分账户、积分明细、积分奖励
 - **积分商城**：商品兑换、订单、收货地址
+- **广告配置**：广告位、配置版本、匿名配置接口、领奖策略、后台广告管理（A 期）
 - **平台协议**：用户协议、隐私政策等
-- **后台管理**：若依后台，含内容审核、分类、违禁词、商城运营
-- **智能体**：课程/社区 RAG 问答、学习数据查询、视频总结与字幕、PPT 生成、执行型 `/agent/act`
+- **后台管理**：若依后台，含内容审核、分类、违禁词、商城运营、广告配置的统一运营入口
+- **智能体**：课程/社区 RAG 问答、学习数据查询、视频总结与字幕、PPT 生成、执行型 `/agent/act`、模型与 API Key 掩码配置
 
 ## 环境要求
 
@@ -96,6 +101,13 @@
 
   Token 存于 `learning_api_token` 表，通过 `/api/v1/login` 获取。
 
+忘记密码走两步：
+
+1. `POST /api/v1/password/forgot/code`，请求体 `{"phone":"已注册手机号"}`，申请 6 位验证码；
+2. `POST /api/v1/password/forgot/reset`，请求体 `{"phone":"...","code":"123456","newPassword":"...","confirmPassword":"..."}`。
+
+当前默认 `PASSWORD_RESET_SMS_PROVIDER=log`，验证码只写服务端日志，尚未接真实短信。联调可设 `PASSWORD_RESET_DEV_RETURN_CODE=true` 从响应 `devCode` 取码；生产必须接短信并改回 `false`。
+
 ## WebSocket
 
 论坛实时推送端点：
@@ -123,10 +135,13 @@ ws://<host>/ws/forum?token=<api_token>
 | 文件 | 用途 |
 |---|---|
 | `deploy/docker-compose.yml` | MySQL / Redis / 后端 / 智能体编排 |
+| `deploy/.env.example` | 部署环境变量模板，复制为 `deploy/.env` 后填写 |
+| `agent-service/.env.example` | 智能体环境变量模板，复制为 `agent-service/.env` 后填写 |
 | `deploy/start-local.ps1` | 本地 Docker 开发环境启动 |
 | `deploy/deploy.sh` | 服务器构建部署（含健康检查与回滚） |
 | `deploy/auto-deploy.sh` | 定时拉取并部署 |
-| `deploy/README-deploy.md` | 完整部署说明 |
+| `deploy/README-deploy.md` | 服务器自动部署细节 |
+| `../智能广告基座（学习平台）项目部署文档.docx` | 面向交付/验收的完整部署文档（服务器、数据库、智能体、备份与故障处理） |
 
 ## 跨电脑开发交接
 
@@ -140,6 +155,7 @@ ws://<host>/ws/forum?token=<api_token>
 | 自动开发规则 | 同级 `../AUTO_DEV_RULES.md` |
 | 跨电脑交接文档 | 同级 `../CLAUDE_PROJECT_HANDOFF.md` |
 | 数据库设计 | 同级 `../完整数据库设计_全模块_v3.md` |
+| 项目部署文档 | 同级 `../智能广告基座（学习平台）项目部署文档.docx` |
 | 智能体接口契约 | `docs/智能体接口契约.md` |
 | 部署说明 | `deploy/README-deploy.md` |
 
@@ -242,9 +258,14 @@ ssh -p 22022 root@43.142.9.214 "bash /www/wwwroot/edu-smart-learning/deploy/depl
 
 `deploy/auto-deploy.sh` 在每天 0:00–8:50 每 10 分钟拉取 `category` 并部署；只改 `docs/`、`*.md` 时会跳过镜像重建。
 
-### 7. 当前状态（2026-12-01）
+### 7. 当前状态（2026-12-09）
 
 - 当前开发分支：`category`；发布基线：`deploy`；`master` 为历史分支，不再直接提交。
+- 课程交易：课程购物车、订单确认、支付后生成订单已落地；课程支持下架/批量下架，课程删除申请进入学习管理审核模块。
+- 广告配置：A 期广告位、配置版本、匿名配置接口、领奖策略和后台广告管理已落地。
+- 账号安全：登录态改密、忘记密码申请验证码/重置接口已实现；短信通道未接，当前验证码只写服务端日志，生产上线前必须接入真实短信并关闭 `dev-return-code`。
+- 部署：新增 `deploy/.env.example`，补充忘记密码相关环境变量；交付级部署文档见 `../智能广告基座（学习平台）项目部署文档.docx`。
+- 发布状态：上述课程交易、广告配置、忘记密码改动当前在 `category` 分支；腾讯云仍为 `42154688`，正式发布以 `deploy` 分支部署结果为准。
 - p01：后台界面第一轮清理完成，登录页/首页/侧栏已去掉若依品牌；系统管理只保留用户、角色、通知公告、日志；`ruoyi.demoEnabled=false`，实例演示入口已关闭。
 - 腾讯云：后端已同步到 `42154688`，后台 UI 与菜单 SQL 已生效，`edu-backend` healthy。
 - 未闭环问题见 `../AUTO_DEV_RULES.md` 的“已知未闭环问题”表。
@@ -266,6 +287,7 @@ ssh -p 22022 root@43.142.9.214 "bash /www/wwwroot/edu-smart-learning/deploy/depl
 | `../AUTO_DEV_RULES.md` | 自动开发硬规则、质量门、历史故障复盘 |
 | `../CLAUDE_PROJECT_HANDOFF.md` | 跨电脑交接、环境、部署、已知问题 |
 | `../完整数据库设计_全模块_v3.md` | 数据库权威设计 |
+| `../智能广告基座（学习平台）项目部署文档.docx` | 交付/验收用部署文档 |
 | `docs/智能体接口契约.md` | C 端/智能体接口契约 |
 | `deploy/README-deploy.md` | 腾讯云自动部署细节 |
 

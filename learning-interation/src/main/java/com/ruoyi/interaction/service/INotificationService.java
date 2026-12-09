@@ -58,6 +58,22 @@ public interface INotificationService
     public void notifyFollow(Long fromUserId, Long toUserId);
 
     /**
+     * 举报审核通过（内容被下架/隐藏）后调用，通知内容作者
+     *
+     * 与上面几个 notify* 一样在审核事务里调用，写失败就一起回滚 ——
+     * 「内容被处置了但作者没收到通知」比「审核失败」更糟。
+     *
+     * @param toUserId   内容作者（通知接收者）；为空或等于 handleUserId 时静默跳过
+     * @param handleUserId 处理的管理员（写入 from_user_id，该列 NOT NULL）
+     * @param targetType 所属内容类型（1帖子 2课程 3短视频 —— 注意是【评论那套】的编码，
+     *                   不是举报表的 1帖子/2评论；通知列表靠它现取 target_title）
+     * @param targetId   所属内容ID（帖子ID / 课程ID / 短视频ID，点通知可跳到内容页）
+     * @param text       处置说明（调用方保证已 trim 且不超过 Notification.MAX_CONTENT_LENGTH；
+     *                   文案里不得出现举报人信息）
+     */
+    public void notifyAudit(Long toUserId, Long handleUserId, String targetType, Long targetId, String text);
+
+    /**
      * 校验列表的 isRead 筛选参数（null / '0' / '1'）
      *
      * 控制器必须在 startPage() 之前调用：抛异常时若已经 startPage()，

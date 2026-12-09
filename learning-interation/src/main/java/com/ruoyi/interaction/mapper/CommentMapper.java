@@ -159,4 +159,21 @@ public interface CommentMapper
      * where 带 del_flag='0'：返回影响行数，调用方据此决定要不要减计数
      */
     public int softDeleteByAdmin(@Param("commentId") Long commentId);
+
+    /**
+     * 后台隐藏一条评论（举报成立）
+     *
+     * 与删除的区别：行和原文都留着，只把 status 置 1，对外不可见、不计入评论数。
+     * where 带 status='0' and del_flag='0'：已隐藏/已删除的返回 0 行，
+     * 调用方据此不再重复减计数、不再重复通知。
+     */
+    public int hideByAdmin(@Param("commentId") Long commentId);
+
+    /**
+     * 级联隐藏某条一级评论名下的全部回复（一级评论被隐藏时调用）
+     *
+     * 列表只展示正常的一级评论，留着可见的回复既看不到、又会被计数，
+     * 所以随根一起隐藏；返回影响行数用于修正 comment_count。
+     */
+    public int hideRepliesByParentId(@Param("parentId") Long parentId);
 }

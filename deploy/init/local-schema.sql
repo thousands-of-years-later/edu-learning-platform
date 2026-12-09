@@ -434,14 +434,43 @@ CREATE TABLE `learning_comment` (
   `parent_id` bigint DEFAULT NULL COMMENT '父评论ID（一级评论为NULL；二级评论存所属一级评论的comment_id，不是直接父级）',
   `reply_user_id` bigint DEFAULT NULL COMMENT '被回复人用户ID（仅二级评论有值；服务端从被回复评论的作者推导，不接受前端传入）',
   `content` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '评论内容（纯文本，最长500字）',
+  `status` char(1) COLLATE utf8mb4_unicode_ci DEFAULT '0' COMMENT '状态（0正常 1违规隐藏，举报成立后置位；行保留供申诉复核）',
   `del_flag` char(1) COLLATE utf8mb4_unicode_ci DEFAULT '0' COMMENT '删除标志（0代表存在 2代表删除）',
   `create_time` datetime DEFAULT NULL COMMENT '评论时间',
   `update_time` datetime DEFAULT NULL COMMENT '更新时间（逻辑删除时写入）',
   PRIMARY KEY (`comment_id`),
   KEY `idx_target` (`target_type`,`target_id`,`del_flag`,`comment_id`),
+  KEY `idx_target_status` (`target_type`,`target_id`,`status`,`del_flag`),
   KEY `idx_user` (`user_id`,`del_flag`),
   KEY `idx_parent` (`parent_id`,`del_flag`,`comment_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=154 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='学习平台评论表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `learning_report`
+--
+
+DROP TABLE IF EXISTS `learning_report`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `learning_report` (
+  `report_id` bigint NOT NULL AUTO_INCREMENT COMMENT '举报ID',
+  `target_type` char(1) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '被举报对象类型（1帖子 2评论）',
+  `target_id` bigint NOT NULL COMMENT '被举报对象ID（帖子ID / 评论ID）',
+  `reporter_id` bigint NOT NULL COMMENT '举报人用户ID（逻辑关联 sys_user.user_id）',
+  `reason_code` varchar(8) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '举报原因编码（字典 report_reason）',
+  `reason_text` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '举报原因文案快照（字典改词不影响历史记录）',
+  `detail` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '补充说明（选填，最长200字）',
+  `status` char(1) COLLATE utf8mb4_unicode_ci DEFAULT '0' COMMENT '处理状态（0待处理 1举报成立 2已驳回）',
+  `handle_user_id` bigint DEFAULT NULL COMMENT '处理人用户ID（逻辑关联 sys_user.user_id）',
+  `handle_time` datetime DEFAULT NULL COMMENT '处理时间',
+  `handle_remark` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '处理备注',
+  `create_time` datetime DEFAULT NULL COMMENT '举报时间',
+  PRIMARY KEY (`report_id`),
+  UNIQUE KEY `uk_reporter_target` (`reporter_id`,`target_type`,`target_id`),
+  KEY `idx_status_time` (`status`,`create_time`),
+  KEY `idx_target` (`target_type`,`target_id`,`status`)
+) ENGINE=InnoDB AUTO_INCREMENT=1000 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='帖子/评论举报表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -641,11 +670,11 @@ DROP TABLE IF EXISTS `learning_notification`;
 CREATE TABLE `learning_notification` (
   `notification_id` bigint NOT NULL AUTO_INCREMENT COMMENT '通知ID',
   `user_id` bigint NOT NULL COMMENT '接收者用户ID（被触发者，逻辑关联 sys_user.user_id）',
-  `from_user_id` bigint NOT NULL COMMENT '触发者用户ID（点头像的那位，逻辑关联 sys_user.user_id）',
-  `type` char(1) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知类型（1点赞 2收藏 3评论 4关注 5回复评论）',
+  `from_user_id` bigint NOT NULL COMMENT '触发者用户ID（点赞/评论的人；审核结果通知存处理的管理员）',
+  `type` char(1) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知类型（1点赞 2收藏 3评论 4关注 5回复评论 6审核结果）',
   `target_type` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '目标类型（1帖子 3短视频；关注类为NULL；课程永不产生通知）',
   `target_id` bigint DEFAULT NULL COMMENT '目标ID（关注类为NULL）',
-  `content` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '评论摘要（仅评论类有值，与 learning_comment.content 一致）',
+  `content` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '评论摘要（评论/回复类）或处置说明（审核结果类，与 learning_comment.content 同长度）',
   `is_read` char(1) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '0' COMMENT '读取状态（0未读 1已读）',
   `read_time` datetime DEFAULT NULL COMMENT '读取时间（未读为NULL）',
   `create_time` datetime DEFAULT NULL COMMENT '产生时间',

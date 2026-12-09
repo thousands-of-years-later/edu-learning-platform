@@ -390,6 +390,43 @@ public class CommentServiceImpl implements ICommentService
                 old.getTargetId(), -(1 + childDeleted));
     }
 
+    @Override
+    @Transactional
+    public Map<String, Object> hideCommentByAdmin(Long commentId)
+    {
+        Map<String, Object> result = new LinkedHashMap<String, Object>();
+        result.put("hidden", false);
+        if (commentId == null)
+        {
+            throw new ServiceException("评论ID不能为空");
+        }
+        // 取「不论删除与否」的一行：已隐藏的评论也要能拿到作者/所属内容，才能给出正确回执
+        Comment old = commentMapper.selectCommentByIdIncludeDeleted(commentId);
+        if (old == null)
+        {
+            return result;
+        }
+        result.put("userId", old.getUserId());
+        result.put("targetType", old.getTargetType());
+        result.put("targetId", old.getTargetId());
+
+        // CAS：只有本次真的把 status 从 0 改成 1 才算隐藏成功，避免重复扣减与重复通知
+        if (commentMapper.hideByAdmin(commentId) == 0)
+        {
+            return result;
+        }
+        int childHidden = 0;
+        if (old.getParentId() == null)
+        {
+            childHidden = commentMapper.hideRepliesByParentId(commentId);
+        }
+        commentMapper.updateCount(tableOf(old.getTargetType()), idColumnOf(old.getTargetType()),
+                old.getTargetId(), -(1 + childHidden));
+        result.put("hidden", true);
+        result.put("count", commentMapper.countByTarget(old.getTargetType(), old.getTargetId()));
+        return result;
+    }
+
     /** 目标是否存在且可评论（未逻辑删除 + 状态正常） */
     private boolean targetExists(String targetType, Long targetId)
     {

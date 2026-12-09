@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('举报审核')" />
+</head>
+<body class="gray-bg">
+	<div class="container-div">
+		<div class="row">
+			<div class="col-sm-12">
+				<ul class="nav nav-tabs">
+					<li><a th:href="@{/audit}">内容审核</a></li>
+					<li class="active"><a href="javascript:void(0)">举报审核</a></li>
+				</ul>
+			</div>
+		</div>
+		<div class="row" style="margin-top:10px;">
+			<div class="col-sm-12 search-collapse">
+				<form id="report-form">
+					<div class="select-list">
+						<ul>
+							<li>
+								举报对象：
+								<select name="targetType">
+									<option value="">全部</option>
+									<option value="1">帖子</option>
+									<option value="2">评论</option>
+								</select>
+							</li>
+							<li>
+								处理状态：
+								<select name="status">
+									<option value="">全部状态</option>
+									<option value="0">待处理</option>
+									<option value="1">举报成立</option>
+									<option value="2">已驳回</option>
+								</select>
+							</li>
+							<li>关键词：<input type="text" name="keyword" placeholder="帖子标题 / 评论正文 / 补充说明"/></li>
+							<li>
+								<a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;搜索</a>
+								<a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i class="fa fa-refresh"></i>&nbsp;重置</a>
+							</li>
+						</ul>
+					</div>
+				</form>
+			</div>
+			<div class="col-sm-12 select-table table-striped">
+				<table id="bootstrap-table"></table>
+			</div>
+		</div>
+	</div>
+	<th:block th:include="include :: footer" />
+	<script th:inline="javascript">
+		var prefix = ctx + "audit/report";
+		var canHandle = /*[[${canHandle}]]*/ false;
+
+		$(function() {
+			var options = {
+				url: prefix + "/list",
+				modalName: "举报审核",
+				uniqueId: "reportId",
+				columns: [
+					{ field: 'reportId', title: '编号', align: 'center', width: 70 },
+					{ field: 'targetType', title: '对象', align: 'center', width: 60, formatter: function(v) {
+						return v === '1' ? '<span class="label label-primary">帖子</span>'
+							: '<span class="label label-info">评论</span>';
+					}},
+					{ field: 'targetTitle', title: '被举报内容', formatter: function(v, row) {
+						// 标题/评论正文都是用户输入，必须转义后再拼 HTML
+						var text = $.common.escapeHtml(v || '');
+						if (row.targetPreview && row.targetType === '1') {
+							var full = $.common.escapeHtml(row.targetPreview);
+							return '<span title="' + full + '">' + text + '</span>';
+						}
+						return text;
+					}},
+					{ field: 'targetPreview', title: '内容摘要', formatter: function(v) {
+						if (!v) return '';
+						var full = $.common.escapeHtml(v);
+						var short = v.length > 30 ? full.substring(0, 30) + '...' : full;
+						return '<span title="' + full + '">' + short + '</span>';
+					}},
+					{ field: 'targetOwnerName', title: '作者', width: 90, formatter: function(v) {
+						return $.common.escapeHtml(v || '');
+					}},
+					{ field: 'reporterName', title: '举报人', width: 90, formatter: function(v) {
+						return $.common.escapeHtml(v || '');
+					}},
+					{ field: 'reasonLabel', title: '原因', width: 90, formatter: function(v) {
+						return $.common.escapeHtml(v || '');
+					}},
+					{ field: 'detail', title: '补充说明', formatter: function(v) {
+						if (!v) return '';
+						var full = $.common.escapeHtml(v);
+						var short = v.length > 18 ? full.substring(0, 18) + '...' : full;
+						return '<span title="' + full + '">' + short + '</span>';
+					}},
+					{ field: 'sameTargetCount', title: '同内容举报名', align: 'center', width: 90 },
+					{ field: 'targetState', title: '内容状态', align: 'center', width: 90, formatter: function(v) {
+						if (v === 'normal') return '<span class="label label-success">正常</span>';
+						if (v === 'offline') return '<span class="label label-default">已下架</span>';
+						if (v === 'hidden') return '<span class="label label-default">已隐藏</span>';
+						if (v === 'deleted') return '<span class="label label-danger">已删除</span>';
+						return $.common.escapeHtml(v || '');
+					}},
+					{ field: 'createTime', title: '举报时间', width: 150 },
+					{ field: 'status', title: '处理状态', align: 'center', width: 90, formatter: function(v) {
+						if (v === '0') return '<span class="label label-warning">待处理</span>';
+						if (v === '1') return '<span class="label label-danger">举报成立</span>';
+						if (v === '2') return '<span class="label label-default">已驳回</span>';
+						return $.common.escapeHtml(v || '');
+					}},
+					{ field: 'handleUserName', title: '处理人', width: 90, formatter: function(v) {
+						return $.common.escapeHtml(v || '');
+					}},
+					{ field: 'handleTime', title: '处理时间', width: 150 },
+					{ field: 'handleRemark', title: '处理备注', formatter: function(v) {
+						if (!v) return '';
+						var full = $.common.escapeHtml(v);
+						var short = v.length > 18 ? full.substring(0, 18) + '...' : full;
+						return '<span title="' + full + '">' + short + '</span>';
+					}},
+					{ title: '操作', align: 'center', width: 150, formatter: function(value, row) {
+						if (row.status !== '0') {
+							return '<span class="text-muted">-</span>';
+						}
+						if (!canHandle) {
+							return '<span class="text-muted">无处理权限</span>';
+						}
+						var actions = [];
+						actions.push('<a class="btn btn-success btn-xs" href="javascript:void(0)" onclick="acceptReport(\'' + row.reportId + '\', \'' + row.targetType + '\')"><i class="fa fa-check"></i>成立</a>');
+						actions.push('<a class="btn btn-danger btn-xs" href="javascript:void(0)" onclick="rejectReport(\'' + row.reportId + '\')"><i class="fa fa-remove"></i>驳回</a>');
+						return actions.join(' ');
+					}}
+				]
+			};
+			$.table.init(options);
+		});
+
+		// 举报成立：帖子下架 / 评论隐藏，不可逆（下架后作者需申诉另行恢复），先二次确认再填备注
+		function acceptReport(reportId, targetType) {
+			var what = targetType === '1' ? '帖子将下架' : '评论将隐藏';
+			$.modal.confirm('确认举报成立？' + what + '。', function() {
+				layer.prompt({ title: '处理说明（选填，会展示给作者）', formType: 2 }, function(text, index) {
+					$.operate.post(prefix + "/handle", { reportId: reportId, action: 'approve', remark: text }, function(result) {
+						layer.close(index);
+						layer.msg(handleMessage(result));
+						$.table.refresh();
+					});
+				});
+			});
+		}
+
+		function rejectReport(reportId) {
+			layer.prompt({ title: '驳回原因（选填，仅后台可见）', formType: 2 }, function(text, index) {
+				$.operate.post(prefix + "/handle", { reportId: reportId, action: 'reject', remark: text }, function() {
+					layer.close(index);
+					$.table.refresh();
+				});
+			});
+		}
+
+		// 后端已经处理过（别人抢先处理 / 内容已下架）时不报错，只把真实结果告诉管理员
+		function handleMessage(result) {
+			var state = result && result.targetState;
+			if (state === 'offline') return result.notified ? '已下架帖子，并已通知作者' : '已下架帖子（作者通知未发送）';
+			if (state === 'hidden') return result.notified ? '已隐藏评论，并已通知作者' : '已隐藏评论（作者通知未发送）';
+			if (state === 'already_offline') return '内容此前已被下架';
+			if (state === 'already_hidden') return '评论此前已被隐藏';
+			return '处理完成';
+		}
+	</script>
+</body>
+</html>

@@ -60,6 +60,12 @@ public class Comment implements Serializable
     /** 删除标志：已删除 */
     public static final String DEL_FLAG_DELETED = "2";
 
+    /** 评论状态：正常（列表可见、计入评论数） */
+    public static final String STATUS_NORMAL = "0";
+
+    /** 评论状态：违规隐藏（举报成立后由管理员置位；行还在，对外不可见、不计入评论数） */
+    public static final String STATUS_HIDDEN = "1";
+
     /** 评论内容最大长度，必须与 learning_comment.content 的 varchar(500) 保持一致 */
     public static final int MAX_CONTENT_LENGTH = 500;
 
@@ -82,6 +88,14 @@ public class Comment implements Serializable
 
     /** 评论内容（纯文本，最长500字） */
     private String content;
+
+    /**
+     * 评论状态（0正常 1违规隐藏）
+     *
+     * 与 del_flag 的区别：del_flag=2 是「作者/管理员删了」，status=1 是「违规、对外不可见」。
+     * 隐藏后仍保留原文，供申诉复核；列表与评论数都按 status='0' 过滤。
+     */
+    private String status;
 
     /** 删除标志（0代表存在 2代表删除） */
     private String delFlag;
@@ -181,6 +195,16 @@ public class Comment implements Serializable
     public void setDelFlag(String delFlag)
     {
         this.delFlag = delFlag;
+    }
+
+    public String getStatus()
+    {
+        return status;
+    }
+
+    public void setStatus(String status)
+    {
+        this.status = status;
     }
 
     public Date getCreateTime()

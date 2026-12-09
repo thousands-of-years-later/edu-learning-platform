@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.interaction.mapper.ReportMapper">
+
+	<resultMap type="Report" id="ReportResult">
+		<id     property="reportId"        column="report_id"         />
+		<result property="targetType"      column="target_type"       />
+		<result property="targetId"        column="target_id"         />
+		<result property="reporterId"      column="reporter_id"       />
+		<result property="reasonCode"      column="reason_code"       />
+		<result property="reasonText"      column="reason_text"       />
+		<result property="detail"          column="detail"            />
+		<result property="status"          column="status"            />
+		<result property="handleUserId"    column="handle_user_id"    />
+		<result property="handleTime"      column="handle_time"       />
+		<result property="handleRemark"    column="handle_remark"     />
+		<result property="createTime"      column="create_time"       />
+		<result property="reporterName"    column="reporter_name"     />
+		<result property="handleUserName"  column="handle_user_name"  />
+		<result property="reasonLabel"     column="reason_label"      />
+		<result property="targetTitle"     column="target_title"      />
+		<result property="targetPreview"   column="target_preview"    />
+		<result property="targetOwnerId"   column="target_owner_id"   />
+		<result property="targetOwnerName" column="target_owner_name" />
+		<result property="targetState"     column="target_state"      />
+		<result property="sameTargetCount" column="same_target_count" />
+	</resultMap>
+
+	<insert id="insertReport" parameterType="Report" useGeneratedKeys="true" keyProperty="reportId">
+		insert into learning_report (target_type, target_id, reporter_id, reason_code, reason_text,
+		                             detail, status, create_time)
+		values (#{targetType}, #{targetId}, #{reporterId}, #{reasonCode}, #{reasonText},
+		        #{detail}, '0', sysdate())
+	</insert>
+
+	<select id="selectReportById" parameterType="Long" resultMap="ReportResult">
+		select report_id, target_type, target_id, reporter_id, reason_code, reason_text,
+		       detail, status, handle_user_id, handle_time, handle_remark, create_time
+		  from learning_report
+		 where report_id = #{reportId}
+	</select>
+
+	<!--
+	  后台列表：一次查完，不在 Java 侧逐行补数据。
+	  帖子/评论两张表用 target_type 做条件左连接，不会互相串行：
+	  举报帖子时 c 侧全为 null，举报评论时 p 侧全为 null。
+	  作者昵称用两段 join 取，不用标量子查询 —— 这里 join 的 sys_user 只有一列参与展示，
+	  且本查询不做 orderByColumn 动态排序，不存在列名歧义问题。
+	-->
+	<select id="selectReportList" parameterType="Report" resultMap="ReportResult">
+		select r.report_id, r.target_type, r.target_id, r.reporter_id, r.reason_code, r.reason_text,
+		       r.detail, r.status, r.handle_user_id, r.handle_time, r.handle_remark, r.create_time,
+		       ru.user_name as reporter_name,
+		       hu.user_name as handle_user_name,
+		       <!-- 字典改词后历史记录仍显示举报时的说法：优先 reason_text，缺失才回查字典 -->
+		       ifnull(nullif(r.reason_text, ''), d.dict_label) as reason_label,
+		       case r.target_type
+		         when '1' then p.post_title
+		         else concat('评论：', left(ifnull(c.content, ''), 40))
+		       end as target_title,
+		       case r.target_type
+		         when '1' then left(ifnull(p.content, ''), 200)
+		         else ifnull(c.content, '')
+		       end as target_preview,
+		       case r.target_type when '1' then p.user_id else c.user_id end as target_owner_id,
+		       case r.target_type when '1' then pu.user_name else cu.user_name end as target_owner_name,
+		       case r.target_type
+		         when '1' then
+		           case when p.post_id is null then 'deleted'
+		                when p.del_flag = '2' then 'deleted'
+		                when p.status = '2' then 'offline'
+		                else 'normal' end
+		         else
+		           case when c.comment_id is null then 'deleted'
+		                when c.del_flag = '2' then 'deleted'
+		                when c.status = '1' then 'hidden'
+		                else 'normal' end
+		       end as target_state,
+		       (select count(*) from learning_report r2
+		         where r2.target_type = r.target_type and r2.target_id = r.target_id) as same_target_count
+		  from learning_report r
+		  left join learning_post p on r.target_type = '1' and p.post_id = r.target_id
+		  left join learning_comment c on r.target_type = '2' and c.comment_id = r.target_id
+		  left join sys_user ru on ru.user_id = r.reporter_id
+		  left join sys_user hu on hu.user_id = r.handle_user_id
+		  left join sys_user pu on pu.user_id = p.user_id
+		  left join sys_user cu on cu.user_id = c.user_id
+		  left join sys_dict_data d on d.dict_type = 'report_reason' and d.dict_value = r.reason_code
+		 <where>
+			<if test="status != null and status != ''">
+				and r.status = #{status}
+			</if>
+			<if test="targetType != null and targetType != ''">
+				and r.target_type = #{targetType}
+			</if>
+			<if test="keyword != null and keyword != ''">
+				and (p.post_title like concat('%', #{keyword}, '%')
+				     or c.content like concat('%', #{keyword}, '%')
+				     or r.detail like concat('%', #{keyword}, '%')
+				     or r.reason_text like concat('%', #{keyword}, '%'))
+			</if>
+		 </where>
+		 order by r.status asc, r.report_id desc
+	</select>
+
+	<!-- CAS：只有待处理的记录能被处理，重复点击/两人同时点只生效一次 -->
+	<update id="handleReport">
+		update learning_report
+		   set status = #{status}, handle_user_id = #{handleUserId},
+		       handle_time = sysdate(), handle_remark = #{remark}
+		 where report_id = #{reportId} and status = '0'
+	</update>
+
+	<update id="closeOtherPending">
+		update learning_report
+		   set status = '1', handle_user_id = #{handleUserId},
+		       handle_time = sysdate(), handle_remark = #{remark}
+		 where target_type = #{targetType} and target_id = #{targetId} and status = '0'
+	</update>
+
+	<select id="countTodayByReporter" resultType="int">
+		select count(*) from learning_report
+		 where reporter_id = #{reporterId} and create_time &gt;= curdate()
+	</select>
+
+	<select id="existsByReporter" resultType="int">
+		select count(*) from learning_report
+		 where reporter_id = #{reporterId} and target_type = #{targetType} and target_id = #{targetId}
+	</select>
+
+	<select id="selectReasonLabel" resultType="java.lang.String">
+		select dict_label from sys_dict_data
+		 where dict_type = 'report_reason' and dict_value = #{code} and status = '0'
+		 limit 1
+	</select>
+
+	<select id="selectReasons" resultType="java.util.Map">
+		select dict_value as code, dict_label as label
+		  from sys_dict_data
+		 where dict_type = 'report_reason' and status = '0'
+		 order by dict_sort, dict_code
+	</select>
+
+	<select id="selectPostForReport" resultType="java.util.Map">
+		select post_id as postId, user_id as userId, post_title as title,
+		       status, del_flag as delFlag
+		  from learning_post
+		 where post_id = #{postId}
+	</select>
+
+	<select id="selectCommentForReport" resultType="java.util.Map">
+		select comment_id as commentId, user_id as userId,
+		       target_type as targetType, target_id as targetId,
+		       content, status, del_flag as delFlag
+		  from learning_comment
+		 where comment_id = #{commentId}
+	</select>
+
+	<!--
+	  下架帖子：只动「已发布」的帖子。
+	  已下架/已删除返回 0 行，调用方据此不再发第二次通知。
+	  audit_remark 写处理原因，作者在「我的文章」里能看到被下架的理由。
+	-->
+	<update id="offlinePost">
+		update learning_post
+		   set status = '2', audit_remark = #{remark}, update_time = sysdate()
+		 where post_id = #{postId} and del_flag = '0' and status = '0'
+	</update>
+
+</mapper>

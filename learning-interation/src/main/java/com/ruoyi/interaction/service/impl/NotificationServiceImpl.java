@@ -51,6 +51,9 @@ public class NotificationServiceImpl implements INotificationService
     /** 客户端「关注」tab：只查 type=4 */
     private static final List<String> TAB_FOLLOW = java.util.Arrays.asList(Notification.TYPE_FOLLOW);
 
+    /** 「审核结果」：只查 type=6（客户端暂未单开 tab，出现在「全部」里即可） */
+    private static final List<String> TAB_AUDIT = java.util.Arrays.asList(Notification.TYPE_AUDIT);
+
     @Override
     public void notifyInteraction(Long fromUserId, String targetType, Long targetId, String type)
     {
@@ -157,6 +160,30 @@ public class NotificationServiceImpl implements INotificationService
     }
 
     @Override
+    public void notifyAudit(Long toUserId, Long handleUserId, String targetType, Long targetId, String text)
+    {
+        // 作者查不到（内容被彻底删除）或处理人就是作者本人：静默跳过
+        if (toUserId == null || handleUserId == null || toUserId.equals(handleUserId))
+        {
+            return;
+        }
+        // 与评论类同一条长度纪律：调用方保证 trim 且不超长，这里不 substring 兜底
+        if (text != null && text.length() > Notification.MAX_CONTENT_LENGTH)
+        {
+            throw new ServiceException("通知内容不能超过" + Notification.MAX_CONTENT_LENGTH + "个字");
+        }
+        Notification n = new Notification();
+        n.setUserId(toUserId);
+        // from_user_id 是 NOT NULL：这里存处理的管理员，列表里显示「系统/管理员」发出的处置通知
+        n.setFromUserId(handleUserId);
+        n.setType(Notification.TYPE_AUDIT);
+        n.setTargetType(targetType);
+        n.setTargetId(targetId);
+        n.setContent(text);
+        notificationMapper.insertNotification(n);
+    }
+
+    @Override
     public void checkQuery(String isRead)
     {
         // 本方法不查库，但控制器依旧在 startPage() 之前调它：抛异常时若已 startPage()，
@@ -196,7 +223,7 @@ public class NotificationServiceImpl implements INotificationService
         String t = StringUtils.trim(type);
         if (StringUtils.isNotEmpty(t) && tabTypes(t) == null)
         {
-            throw new ServiceException("通知类型不合法（1点赞 2收藏 3评论 4关注）");
+            throw new ServiceException("通知类型不合法（1点赞 2收藏 3评论 4关注 6审核结果）");
         }
     }
 
@@ -228,6 +255,10 @@ public class NotificationServiceImpl implements INotificationService
         if (Notification.TYPE_FOLLOW.equals(type))
         {
             return TAB_FOLLOW;
+        }
+        if (Notification.TYPE_AUDIT.equals(type))
+        {
+            return TAB_AUDIT;
         }
         return null;
     }

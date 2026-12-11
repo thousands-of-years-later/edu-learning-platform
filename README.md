@@ -143,6 +143,32 @@ ws://<host>/ws/forum?token=<api_token>
 | `deploy/README-deploy.md` | 服务器自动部署细节 |
 | `../智能广告基座（学习平台）项目部署文档.docx` | 面向交付/验收的完整部署文档（服务器、数据库、智能体、备份与故障处理） |
 
+## CI/CD（GitLab + Jenkins + 192.168.100.3）
+
+代码托管与流水线在 `192.168.100.247`，运行环境固定在 `192.168.100.3`，两者分离。
+
+| 环节 | 地址 / 位置 |
+|---|---|
+| GitLab | `http://192.168.100.247:5000/lab-leaders/u112.git`（主分支 `main`，受保护，不允许强推） |
+| Jenkins | `http://192.168.100.247:4000/job/leader-u112/`（账号 `u112`） |
+| 构建与运行 | `192.168.100.3`，Docker Compose 项目 `lab-p161`，后端 `7003`、智能体 `7004` |
+
+流水线分三段，脚本见根目录 `Jenkinsfile`：
+
+1. **检出代码**：从 GitLab `main` 拉取，记录提交号到 `build-info.txt`。
+2. **构建并部署**：`curl` 调用 `.3` 上的部署钩子 `http://192.168.100.3:7180/deploy`（请求头 `X-Deploy-Token`）。钩子执行 `~/jenkins/deploy-from-git.sh`：`git reset --hard origin/main` → 容器内 Maven 构建（`maven:3.9-eclipse-temurin-17`，跳过测试）→ 替换 `services/backend/app.jar` → `docker compose -p lab-p161 up -d --build --no-deps backend`。
+3. **线上验收**：轮询 `http://192.168.100.3:7003/api/v1/login`，返回 200/400/401 视为就绪，否则失败。
+
+触发方式：`Jenkinsfile` 里 `triggers { pollSCM('H/5 * * * *') }`，每 5 分钟检查一次 `main`，有新提交自动构建部署，也可在 Jenkins 页面手动「立即构建」。
+
+部署侧约定：
+
+- 部署脚本、钩子、日志都在 `.3` 的 `~/jenkins/`：`deploy-from-git.sh`、`deploy-hook.py`、`deploy.log`、`hook.log`、`hook.token`（仅本机可读）。
+- 钩子以 systemd 用户服务 `deploy-hook.service` 常驻（已开启 linger，开机自启），监听 `7180`。
+- 只改文档（`*.md`、`docs/`、`Jenkinsfile`）不会重建镜像，脚本输出 `SKIP-DOCS`。
+- 源码检出目录 `~/jenkins/repo`，Maven 本地仓库缓存 `~/.m2-ci`，构建产物约 97 MB。
+- 回滚：`cd ~/jenkins/learning-platform && git -C ~/jenkins/repo reset --hard <上一个提交> && bash ~/jenkins/deploy-from-git.sh`，或直接重跑旧提交对应的 Jenkins 构建。
+
 ## 跨电脑开发交接
 
 > 换电脑、换人接手或 AI 接管时先读本节。完整上下文见与仓库同级的 `CLAUDE_PROJECT_HANDOFF.md`，硬性规则与历史故障库见同级 `AUTO_DEV_RULES.md`。

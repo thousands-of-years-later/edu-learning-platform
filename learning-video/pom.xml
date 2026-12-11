@@ -24,6 +24,13 @@
             <artifactId>ruoyi-common</artifactId>
         </dependency>
 
+        <!-- 复用课程模块的 MP4 时长探测：短视频时长也只认视频文件本身 -->
+        <dependency>
+            <groupId>com.ruoyi</groupId>
+            <artifactId>learning-course</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
     </dependencies>
 
 </project>

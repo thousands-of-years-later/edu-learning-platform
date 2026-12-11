@@ -52,6 +52,28 @@ public interface CategoryMapper
     public int updateCategory(Category category);
 
     /**
+     * 拖拽调整类别位置：只更新父级、层级、显示顺序，不改名称和类型。
+     *
+     * 与 updateCategory 分开，是因为 updateCategory 会走 applyParent 并禁止
+     * 「有子类的二级类别改父级」，而拖拽恰好需要把二级类别连同三级子类一起
+     * 移到另一个一级类别下。
+     *
+     * @param categoryId 类别ID
+     * @param categoryType 类别类型（course/article，用于隔离模块）
+     * @param parentId 新父级ID，0 表示一级
+     * @param level 新层级
+     * @param orderNum 新显示顺序
+     * @param updateBy 更新人
+     * @return 结果
+     */
+    public int updateCategoryPosition(@Param("categoryId") Long categoryId,
+                                      @Param("categoryType") String categoryType,
+                                      @Param("parentId") Long parentId,
+                                      @Param("level") Integer level,
+                                      @Param("orderNum") Integer orderNum,
+                                      @Param("updateBy") String updateBy);
+
+    /**
      * 批量逻辑删除类别
      *
      * @param categoryIds 需要删除的类别ID

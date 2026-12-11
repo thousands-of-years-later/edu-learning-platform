@@ -10,6 +10,7 @@
     <link href="../static/css/style.min.css" th:href="@{/css/style.min.css}" rel="stylesheet"/>
     <link href="../static/css/login.min.css" th:href="@{/css/login.min.css}" rel="stylesheet"/>
     <link href="../static/ruoyi/css/ry-ui.css" th:href="@{/ruoyi/css/ry-ui.css?v=4.8.3}" rel="stylesheet"/>
+    <link href="../static/ajax/libs/layer/css/layer.css" th:href="@{/ajax/libs/layer/css/layer.css}" rel="stylesheet"/>
     <!-- 360浏览器急速模式 -->
     <meta name="renderer" content="webkit">
     <!-- 避免IE使用兼容模式 -->
@@ -41,7 +42,7 @@
             </div>
             <div class="col-sm-5">
                 <form id="signupForm" autocomplete="off">
-                    <h4 class="no-margins">管理员登录</h4>
+                    <h4 class="no-margins">学习平台后台登录</h4>
                     <p class="m-t-md">请输入账号和密码</p>
                     <input type="text"     name="username" class="form-control uname"     placeholder="用户名" />
                     <input type="password" name="password" class="form-control pword"     placeholder="密码"   />
@@ -55,9 +56,13 @@
 							</a>
 						</div>
 					</div>
-                    <div class="checkbox-custom" th:if="${isRemembered}" th:classappend="${captchaEnabled==false} ? 'm-t'">
-				        <input type="checkbox" id="rememberme" name="rememberme"> <label for="rememberme">记住我</label>
-				    </div>
+                    <div class="clearfix m-t" style="margin-top:10px;">
+                        <div class="checkbox-custom pull-left" th:if="${isRemembered}">
+                            <input type="checkbox" id="rememberme" name="rememberme"> <label for="rememberme">记住我</label>
+                        </div>
+                        <a class="pull-right" href="javascript:void(0);" onclick="showForgotPassword()"
+                           style="line-height:22px;color:#1ab394;">忘记密码？</a>
+                    </div>
                     <button class="btn btn-success btn-block" id="btnSubmit" data-loading="正在验证登录，请稍候...">登录</button>
                 </form>
             </div>
@@ -66,6 +71,28 @@
             <div class="pull-left">
                 Copyright © 2026 学习平台 All Rights Reserved. <br>
             </div>
+        </div>
+    </div>
+    <div id="forgotPasswordBox" style="display:none;">
+        <div style="padding:18px 22px 10px;">
+            <p class="text-muted" style="margin-bottom:14px;">输入注册手机号，验证后重置登录密码</p>
+            <div class="form-group">
+                <input type="text" id="forgotPhone" class="form-control" maxlength="11" placeholder="注册手机号"/>
+            </div>
+            <div class="form-group">
+                <div style="display:flex;gap:8px;">
+                    <input type="text" id="forgotCode" class="form-control" maxlength="6" placeholder="6 位验证码"/>
+                    <button type="button" id="btnSendCode" class="btn btn-primary" style="width:116px;white-space:nowrap;">获取验证码</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <input type="password" id="forgotNewPassword" class="form-control" maxlength="20" placeholder="新密码（5-20 位）"/>
+            </div>
+            <div class="form-group">
+                <input type="password" id="forgotConfirmPassword" class="form-control" maxlength="20" placeholder="确认新密码"/>
+            </div>
+            <div id="forgotTip" class="text-danger" style="min-height:20px;margin-bottom:8px;"></div>
+            <button type="button" id="btnResetPassword" class="btn btn-success btn-block">重置密码</button>
         </div>
     </div>
 <script th:inline="javascript"> var ctx = /*[[@{/}]]*/ "/"; var captchaType = /*[[${captchaType}]]*/ "math"; var captchaEnabled = /*[[${captchaEnabled}]]*/ true;</script>
@@ -77,5 +104,140 @@
 <script src="../static/ajax/libs/blockUI/jquery.blockUI.js" th:src="@{/ajax/libs/blockUI/jquery.blockUI.js}"></script>
 <script src="../static/ruoyi/js/ry-ui.js" th:src="@{/ruoyi/js/ry-ui.js?v=4.8.3}"></script>
 <script src="../static/ruoyi/login.js" th:src="@{/ruoyi/login.js}"></script>
+<script type="text/javascript">
+    var forgotTimer = null;
+    var forgotCountdown = 0;
+    /* 弹层内容用字符串缓存后移除隐藏模板，避免页面里出现两套相同 id，事件取错元素 */
+    var forgotPasswordHtml = $('#forgotPasswordBox').html();
+    $('#forgotPasswordBox').remove();
+
+    function showForgotPassword() {
+        layer.open({
+            type: 1,
+            title: '忘记密码',
+            area: ['420px', 'auto'],
+            shadeClose: true,
+            content: forgotPasswordHtml,
+            success: function () {
+                $('#forgotTip').text('');
+                $('#forgotPhone').focus();
+                if (forgotCountdown > 0) {
+                    $('#btnSendCode').prop('disabled', true).text(forgotCountdown + ' 秒');
+                }
+            },
+            end: function () {
+                if (forgotTimer) {
+                    clearInterval(forgotTimer);
+                    forgotTimer = null;
+                }
+                // 关闭弹层后重新打开时按钮恢复可点；服务端仍会按 60 秒间隔限流
+                forgotCountdown = 0;
+            }
+        });
+    }
+
+    $(document).on('click', '#btnSendCode', function () {
+        var phone = $.trim($('#forgotPhone').val());
+        if (!/^1[3-9]\d{9}$/.test(phone)) {
+            $('#forgotTip').text('请输入正确的手机号');
+            return;
+        }
+        var $btn = $(this);
+        $btn.prop('disabled', true).text('发送中...');
+        $.ajax({
+            url: ctx + 'api/v1/password/forgot/code',
+            type: 'post',
+            contentType: 'application/json; charset=utf-8',
+            dataType: 'json',
+            data: JSON.stringify({phone: phone}),
+            success: function (rsp) {
+                if (rsp.code == 0) {
+                    $('#forgotTip').text(rsp.devCode ? '联调验证码：' + rsp.devCode : (rsp.msg || '验证码已发送'));
+                    startForgotCountdown(60);
+                } else {
+                    $btn.prop('disabled', false).text('获取验证码');
+                    $('#forgotTip').text(rsp.msg || '验证码发送失败');
+                }
+            },
+            error: function () {
+                $btn.prop('disabled', false).text('获取验证码');
+                $('#forgotTip').text('网络异常，请稍后重试');
+            }
+        });
+    });
+
+    function startForgotCountdown(seconds) {
+        forgotCountdown = seconds;
+        var $btn = $('#btnSendCode');
+        $btn.prop('disabled', true).text(forgotCountdown + ' 秒');
+        if (forgotTimer) {
+            clearInterval(forgotTimer);
+        }
+        forgotTimer = setInterval(function () {
+            forgotCountdown--;
+            if (forgotCountdown <= 0) {
+                clearInterval(forgotTimer);
+                forgotTimer = null;
+                $btn.prop('disabled', false).text('获取验证码');
+            } else {
+                $btn.text(forgotCountdown + ' 秒');
+            }
+        }, 1000);
+    }
+
+    $(document).on('click', '#btnResetPassword', function () {
+        var phone = $.trim($('#forgotPhone').val());
+        var code = $.trim($('#forgotCode').val());
+        var newPassword = $('#forgotNewPassword').val();
+        var confirmPassword = $('#forgotConfirmPassword').val();
+        if (!/^1[3-9]\d{9}$/.test(phone)) {
+            $('#forgotTip').text('请输入正确的手机号');
+            return;
+        }
+        if (!/^\d{6}$/.test(code)) {
+            $('#forgotTip').text('请输入 6 位数字验证码');
+            return;
+        }
+        if (newPassword.length < 5 || newPassword.length > 20) {
+            $('#forgotTip').text('新密码长度需要 5-20 位');
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            $('#forgotTip').text('两次输入的新密码不一致');
+            return;
+        }
+        var $btn = $(this);
+        $btn.prop('disabled', true).text('提交中...');
+        $.ajax({
+            url: ctx + 'api/v1/password/forgot/reset',
+            type: 'post',
+            contentType: 'application/json; charset=utf-8',
+            dataType: 'json',
+            data: JSON.stringify({
+                phone: phone,
+                code: code,
+                newPassword: newPassword,
+                confirmPassword: confirmPassword
+            }),
+            success: function (rsp) {
+                if (rsp.code == 0) {
+                    layer.msg('密码重置成功，请重新登录', {icon: 1, time: 2000}, function () {
+                        layer.closeAll();
+                        $("input[name='username']").val(phone);
+                        $("input[name='password']").val('').focus();
+                    });
+                } else {
+                    $btn.prop('disabled', false).text('重置密码');
+                    $('#forgotTip').text(rsp.msg || '密码重置失败');
+                }
+            },
+            error: function () {
+                $btn.prop('disabled', false).text('重置密码');
+                $('#forgotTip').text('网络异常，请稍后重试');
+            }
+        });
+    });
+</script>
 </body>
 </html>
+

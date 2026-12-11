@@ -100,6 +100,19 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
  		<if test="categoryType != null and categoryType != ''">and category_type = #{categoryType}</if>
 	</update>
 
+	<!-- 拖拽调整位置：只改父子关系、层级和顺序，不动名称，也不受「有子类不能改父级」限制 -->
+	<update id="updateCategoryPosition">
+		update learning_category
+		   set parent_id = #{parentId},
+		       level = #{level},
+		       order_num = #{orderNum},
+		       update_by = #{updateBy},
+		       update_time = sysdate()
+		 where category_id = #{categoryId}
+		   and category_type = #{categoryType}
+		   and del_flag = '0'
+	</update>
+
 	<update id="deleteCategoryByIds" parameterType="Long">
 		update learning_category set del_flag = '2', update_time = sysdate() where category_id in
 		<foreach collection="array" item="categoryId" open="(" separator="," close=")">

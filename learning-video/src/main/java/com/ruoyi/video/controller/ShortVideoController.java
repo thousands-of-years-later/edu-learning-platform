@@ -17,6 +17,7 @@ import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.utils.poi.ExcelUtil;
+import com.ruoyi.course.utils.VideoDurationUtils;
 import com.ruoyi.video.domain.ShortVideo;
 import com.ruoyi.video.service.IShortVideoService;
 
@@ -127,6 +128,17 @@ public class ShortVideoController extends BaseController
         // 上传者永远取当前登录用户，不接受表单传入的 userId
         shortVideo.setUserId(getUserId());
         shortVideo.setCreateBy(getLoginName());
+        // 播放/评论等计数不开放后台填写，新建时统一从 0 开始
+        shortVideo.setViewCount(0);
+        shortVideo.setLikeCount(0);
+        shortVideo.setFavoriteCount(0);
+        shortVideo.setCommentCount(0);
+        // 时长只认视频文件本身，表单传什么都不作数
+        Integer detected = VideoDurationUtils.fromUrl(shortVideo.getVideoUrl());
+        if (detected != null)
+        {
+            shortVideo.setDuration(detected);
+        }
         return toAjax(shortVideoService.insertShortVideo(shortVideo));
     }
 
@@ -144,6 +156,12 @@ public class ShortVideoController extends BaseController
             return error("修改短视频失败，视频标题已存在");
         }
         shortVideo.setUpdateBy(getLoginName());
+        // 编辑时也按实际视频重算，避免历史手填时长继续留在库里
+        Integer detected = VideoDurationUtils.fromUrl(shortVideo.getVideoUrl());
+        if (detected != null)
+        {
+            shortVideo.setDuration(detected);
+        }
         return toAjax(shortVideoService.updateShortVideo(shortVideo));
     }
 

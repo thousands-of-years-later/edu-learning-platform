@@ -2,6 +2,7 @@ package com.ruoyi.course.controller;
 
 import java.util.List;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
+import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.ModelMap;
@@ -184,6 +185,24 @@ public class CourseCategoryController extends BaseController
         }
         category.setUpdateBy(getLoginName());
         return toAjax(categoryService.updateCategory(category));
+    }
+
+    /**
+     * 拖拽调整课程类别位置（仅管理员）。
+     *
+     * position：
+     *   inside —— 二级拖入一级 / 三级拖入二级；
+     *   before、after —— 同一父级下的同级子类排序；
+     *   root —— 三级拖到空白处变成一级。
+     */
+    @RequiresRoles("admin")
+    @Log(title = "课程类别", businessType = BusinessType.UPDATE)
+    @PostMapping("/move")
+    @ResponseBody
+    public AjaxResult move(Long categoryId, Long targetId, String position)
+    {
+        categoryService.moveCategory(categoryId, targetId, position, CATEGORY_TYPE, getLoginName());
+        return success("类别位置已调整");
     }
 
     /**

@@ -11,6 +11,11 @@ public class UserPasswordRetryLimitExceedException extends UserException
 
     public UserPasswordRetryLimitExceedException(int retryLimitCount)
     {
-        super("user.password.retry.limit.exceed", new Object[] { retryLimitCount });
+        this(retryLimitCount, 10);
+    }
+
+    public UserPasswordRetryLimitExceedException(int retryLimitCount, int lockMinutes)
+    {
+        super("user.password.retry.limit.exceed", new Object[] { retryLimitCount, lockMinutes });
     }
 }

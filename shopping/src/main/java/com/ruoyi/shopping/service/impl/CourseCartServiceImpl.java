@@ -139,6 +139,7 @@ public class CourseCartServiceImpl implements ICourseCartService
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("courseId", courseId);
         result.put("alreadyExists", alreadyExists);
+        result.put("inCart", true);
         return result;
     }
 

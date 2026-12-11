@@ -4,8 +4,8 @@
 	<th:block th:include="include :: header('举报审核')" />
 </head>
 <body class="gray-bg">
-	<div class="container-div">
-		<div class="row">
+	<div class="container-div audit-tabs-page">
+		<div class="row audit-tabbar">
 			<div class="col-sm-12">
 				<ul class="nav nav-tabs">
 					<li><a th:href="@{/audit}">内容审核</a></li>
@@ -13,7 +13,7 @@
 				</ul>
 			</div>
 		</div>
-		<div class="row" style="margin-top:10px;">
+		<div class="row">
 			<div class="col-sm-12 search-collapse">
 				<form id="report-form">
 					<div class="select-list">

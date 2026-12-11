@@ -114,4 +114,8 @@ public interface CourseMapper
     /** 用户在该课程上是否有已支付订单（退出课程时判断是否付费已购） */
     public int countPaidOrderByUserAndCourse(@org.apache.ibatis.annotations.Param("userId") Long userId,
                                               @org.apache.ibatis.annotations.Param("courseId") Long courseId);
+
+    /** 用户是否已把该课程加入购物车（课程详情展示「已加入购物车」用） */
+    public int countCartByUserAndCourse(@org.apache.ibatis.annotations.Param("userId") Long userId,
+                                        @org.apache.ibatis.annotations.Param("courseId") Long courseId);
 }

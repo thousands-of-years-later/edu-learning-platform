@@ -2,6 +2,18 @@
 <html lang="zh" xmlns:th="http://www.thymeleaf.org" xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
 <head>
 	<th:block th:include="include :: header('课程类别列表')" />
+	<style>
+		#bootstrap-tree-table tbody tr[draggable="true"] { cursor: move; }
+		#bootstrap-tree-table tbody tr.category-dragging { opacity: .45; }
+		#bootstrap-tree-table tbody tr.category-drop-inside { background-color: #f0f9eb !important; box-shadow: inset 0 0 0 2px #67c23a; }
+		#bootstrap-tree-table tbody tr.category-drop-before { box-shadow: inset 0 3px 0 #409eff; }
+		#bootstrap-tree-table tbody tr.category-drop-after { box-shadow: inset 0 -3px 0 #409eff; }
+		#bootstrap-tree-table tbody tr.category-drop-invalid { background-color: #fef0f0 !important; box-shadow: inset 0 0 0 2px #f56c6c; }
+		.category-root-drop { display: none; margin: 10px 0 0; padding: 12px; border: 2px dashed #c0c4cc; border-radius: 4px; color: #909399; text-align: center; background: #fafafa; }
+		.category-root-drop.active { display: block; }
+		.category-root-drop.allowed { border-color: #67c23a; color: #529b2e; background: #f0f9eb; }
+		.category-root-drop.invalid { border-color: #f56c6c; color: #c45656; background: #fef0f0; }
+	</style>
 </head>
 <body class="gray-bg">
 	<div class="container-div">
@@ -44,6 +56,7 @@
 				<a class="btn btn-warning" onclick="$.table.exportExcel()" shiro:hasPermission="course:category:export">
 		            <i class="fa fa-download"></i> 导出
 		        </a>
+				<span class="text-muted" style="line-height: 30px; margin-left: 8px;" th:if="${@permission.isRole('admin')}">管理员可直接拖拽类别调整层级和顺序</span>
 	        </div>
 
 	        <div class="col-sm-12 select-table table-striped">
@@ -57,6 +70,8 @@
 		var editFlag = /*[[${@permission.hasPermi('course:category:edit')}]]*/ "";
 		var removeFlag = /*[[${@permission.hasPermi('course:category:remove')}]]*/ "";
 		var requestFlag = /*[[${@permission.hasPermi('course:category:remove:request')}]]*/ "";
+		var adminFlag = /*[[${@permission.hasRole('admin')}]]*/ "hidden";
+		var isAdmin = adminFlag === "";
 		var datas = /*[[${@dict.getType('sys_normal_disable')}]]*/ [];
 		var prefix = ctx + "course/category";
 
@@ -72,6 +87,9 @@
 		        modalName: "课程类别",
 		        expandAll: false,
 		        expandFirst: false,
+		        onLoadSuccess: function(data) {
+		            initCategoryDrag(data);
+		        },
 		        columns: [{
 		            field: 'selectItem',
 		            radio: true
@@ -129,6 +147,226 @@
 		    };
 		    $.treeTable.init(options);
 		});
+
+		var categoryDrag = null;
+		var categoryRowMap = {};
+
+		function initCategoryDrag(data) {
+			categoryRowMap = {};
+			if (data && data.length) {
+				$.each(data, function(i, item) {
+					categoryRowMap[String(item.categoryId)] = item;
+				});
+			}
+
+			var $rows = $("#bootstrap-tree-table tbody tr[data-id]");
+			$rows.off(".categoryDrag");
+			$rows.removeClass("category-dragging category-drop-inside category-drop-before category-drop-after category-drop-invalid");
+			$(document).off(".categoryDragGlobal");
+
+			if (!isAdmin) {
+				$rows.removeAttr("draggable");
+				$("#category-root-drop").remove();
+				return;
+			}
+
+			$rows.attr("draggable", "true");
+			$rows.on("dragstart.categoryDrag", categoryDragStart)
+				.on("dragend.categoryDrag", categoryDragEnd)
+				.on("dragover.categoryDrag", categoryDragOver)
+				.on("dragleave.categoryDrag", categoryDragLeave)
+				.on("drop.categoryDrag", categoryDrop);
+
+			// 拖到表格外、表头等非投放区域时也统一提示，避免浏览器静默取消
+			$(document).on("dragover.categoryDragGlobal", function(e) {
+					if (categoryDrag) {
+						e.preventDefault();
+					}
+				})
+				.on("drop.categoryDragGlobal", function(e) {
+					if (categoryDrag) {
+						e.preventDefault();
+						showInvalidCategoryDrop("该操作无效");
+					}
+				});
+
+			ensureRootDropZone();
+		}
+
+		function ensureRootDropZone() {
+			var $zone = $("#category-root-drop");
+			if (!$zone.length) {
+				$zone = $('<div id="category-root-drop" class="category-root-drop">拖到此处：三级类别变为一级类别</div>');
+				var $wrap = $("#bootstrap-tree-table").closest(".bootstrap-tree-table");
+				if (!$wrap.length) {
+					$wrap = $("#bootstrap-tree-table");
+				}
+				$wrap.after($zone);
+			}
+			$zone.off(".categoryDrag")
+				.on("dragover.categoryDrag", function(e) {
+					e.preventDefault();
+					e.stopPropagation();
+					if (!categoryDrag) {
+						return;
+					}
+					var allowed = categoryDrag.level === 3;
+					$(this).toggleClass("allowed", allowed).toggleClass("invalid", !allowed);
+					var dt = e.originalEvent.dataTransfer;
+					if (dt) {
+						dt.dropEffect = allowed ? "move" : "none";
+					}
+				})
+				.on("dragleave.categoryDrag", function() {
+					$(this).removeClass("allowed invalid");
+				})
+				.on("drop.categoryDrag", function(e) {
+					e.preventDefault();
+					e.stopPropagation();
+					if (!categoryDrag) {
+						return;
+					}
+					if (categoryDrag.level !== 3) {
+						showInvalidCategoryDrop("该操作无效：只有三级类别可以拖到空白处变为一级类别");
+						return;
+					}
+					submitCategoryMove("0", "root");
+				});
+		}
+
+		function categoryDragStart(e) {
+			var $tr = $(this);
+			var id = String($tr.attr("data-id"));
+			var item = categoryRowMap[id];
+			if (!item) {
+				e.preventDefault();
+				return;
+			}
+			categoryDrag = {
+				id: id,
+				level: Number(item.level),
+				parentId: String(item.parentId == null ? 0 : item.parentId),
+				$tr: $tr
+			};
+			$tr.addClass("category-dragging");
+			var dt = e.originalEvent.dataTransfer;
+			if (dt) {
+				dt.effectAllowed = "move";
+				dt.setData("text/plain", id);
+			}
+			$("#category-root-drop").addClass("active").removeClass("allowed invalid");
+		}
+
+		function categoryDragEnd() {
+			categoryDrag = null;
+			clearCategoryDropMarks();
+			$("#category-root-drop").removeClass("active allowed invalid");
+		}
+
+		function categoryDragOver(e) {
+			if (!categoryDrag) {
+				return;
+			}
+			e.preventDefault();
+			e.stopPropagation();
+			clearCategoryDropMarks();
+			var $tr = $(this);
+			var action = resolveCategoryDrop($tr, e);
+			var dt = e.originalEvent.dataTransfer;
+			if (!action || action.invalid) {
+				$tr.addClass("category-drop-invalid");
+				if (dt) {
+					dt.dropEffect = "none";
+				}
+				return;
+			}
+			if (dt) {
+				dt.dropEffect = "move";
+			}
+			if (action.position === "inside") {
+				$tr.addClass("category-drop-inside");
+			} else if (action.position === "before") {
+				$tr.addClass("category-drop-before");
+			} else {
+				$tr.addClass("category-drop-after");
+			}
+		}
+
+		function categoryDragLeave() {
+			$(this).removeClass("category-drop-inside category-drop-before category-drop-after category-drop-invalid");
+		}
+
+		function categoryDrop(e) {
+			if (!categoryDrag) {
+				return;
+			}
+			e.preventDefault();
+			e.stopPropagation();
+			var action = resolveCategoryDrop($(this), e);
+			if (!action || action.invalid) {
+				showInvalidCategoryDrop(action && action.message);
+				return;
+			}
+			submitCategoryMove(action.targetId, action.position);
+		}
+
+		function resolveCategoryDrop($tr, e) {
+			if (!categoryDrag) {
+				return null;
+			}
+			var targetId = String($tr.attr("data-id"));
+			if (targetId === categoryDrag.id) {
+				return null;
+			}
+			var target = categoryRowMap[targetId];
+			if (!target) {
+				return null;
+			}
+			var targetLevel = Number(target.level);
+			var targetParentId = String(target.parentId == null ? 0 : target.parentId);
+
+			if (categoryDrag.level === 2 && targetLevel === 1) {
+				if (targetId === categoryDrag.parentId) {
+					return { invalid: true, message: "该类别已经在目标父级下" };
+				}
+				return { position: "inside", targetId: targetId };
+			}
+			if (categoryDrag.level === 3 && targetLevel === 2) {
+				if (targetId === categoryDrag.parentId) {
+					return { invalid: true, message: "该类别已经在目标父级下" };
+				}
+				return { position: "inside", targetId: targetId };
+			}
+			if (categoryDrag.level === targetLevel
+					&& categoryDrag.parentId === targetParentId
+					&& categoryDrag.parentId !== "0") {
+				var rect = e.currentTarget.getBoundingClientRect();
+				var after = (e.originalEvent.clientY - rect.top) > rect.height / 2;
+				return { position: after ? "after" : "before", targetId: targetId };
+			}
+			return null;
+		}
+
+		function clearCategoryDropMarks() {
+			$("#bootstrap-tree-table tbody tr").removeClass("category-drop-inside category-drop-before category-drop-after category-drop-invalid");
+		}
+
+		function showInvalidCategoryDrop(message) {
+			categoryDragEnd();
+			$.modal.alertWarning(message || "该操作无效");
+		}
+
+		function submitCategoryMove(targetId, position) {
+			var categoryId = categoryDrag.id;
+			categoryDrag = null;
+			clearCategoryDropMarks();
+			$("#category-root-drop").removeClass("active allowed invalid");
+			$.operate.post(prefix + "/move", {
+				categoryId: categoryId,
+				targetId: targetId,
+				position: position
+			});
+		}
 
 		function removeCategory(categoryId) {
 			$.modal.confirm("确定删除该条课程类别信息吗？", function() {

@@ -79,6 +79,9 @@ public class Course extends BaseEntity
     /** 当前用户是否已拥有课程（非本表列） */
     private Boolean isJoined;
 
+    /** 当前用户是否已把课程加入购物车（非本表列） */
+    private Boolean inCart;
+
     /** 视频是否锁定（付费未购买，非本表列） */
     private Boolean videoLocked;
 
@@ -254,6 +257,16 @@ public class Course extends BaseEntity
     public void setIsJoined(Boolean isJoined)
     {
         this.isJoined = isJoined;
+    }
+
+    public Boolean getInCart()
+    {
+        return inCart;
+    }
+
+    public void setInCart(Boolean inCart)
+    {
+        this.inCart = inCart;
     }
 
     public Boolean getVideoLocked()

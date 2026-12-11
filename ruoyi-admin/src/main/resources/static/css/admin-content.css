@@ -26,6 +26,23 @@ body .container-div {
     padding: 20px 24px 28px;
 }
 
+/* 审核页（内容审核/举报审核）：页签条固定高度，内容行占剩余高度。
+   ry-ui.css 中 .container-div .row{height:100%}，一个页面放多个 .row 会各自撑满一屏，
+   把搜索区和表格整体挤出视口，形成大片空白 */
+body .container-div.audit-tabs-page > .row {
+    height: calc(100% - 56px);
+}
+
+body .container-div.audit-tabs-page > .row.audit-tabbar {
+    height: 44px;
+    margin-bottom: 12px;
+}
+
+body .container-div > .audit-tabbar .nav-tabs {
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--ui-border);
+}
+
 body .wrapper-content {
     padding: 20px 24px 28px;
 }

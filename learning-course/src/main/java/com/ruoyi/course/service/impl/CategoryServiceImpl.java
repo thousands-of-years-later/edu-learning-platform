@@ -1,8 +1,10 @@
 package com.ruoyi.course.service.impl;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.exception.ServiceException;
@@ -121,6 +123,237 @@ public class CategoryServiceImpl implements ICategoryService
         }
         applyParent(category);
         return categoryMapper.updateCategory(category);
+    }
+
+    /**
+     * 拖拽调整类别位置。
+     *
+     * 规则（只允许这四种，其余由控制层/前端提示“该操作无效”）：
+     * 1. 三级拖到空白处 -> 变成一级；
+     * 2. 二级拖到另一个一级里 -> 仍是二级，原有三级子类不动；
+     * 3. 三级拖到另一个二级里 -> 仍是三级；
+     * 4. 同一个父级下的同级子类，拖到兄弟节点的上/下方 -> 互换顺序。
+     *
+     * 一级类别不支持拖拽排序，也不能被拖进别的类别。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void moveCategory(Long categoryId, Long targetId, String position, String categoryType, String updateBy)
+    {
+        if (categoryId == null)
+        {
+            throw new ServiceException("缺少要移动的类别");
+        }
+        if (StringUtils.isEmpty(position))
+        {
+            throw new ServiceException("缺少拖拽方式");
+        }
+
+        Category source = categoryMapper.selectCategoryById(categoryId);
+        if (StringUtils.isNull(source))
+        {
+            throw new ServiceException("类别不存在或已被删除");
+        }
+        if (!StringUtils.equals(categoryType, source.getCategoryType()))
+        {
+            throw new ServiceException("类别不属于当前模块，不能移动");
+        }
+
+        Long sourceParentId = source.getParentId() == null ? 0L : source.getParentId();
+
+        // 三级 -> 空白：变成一级
+        if ("root".equals(position))
+        {
+            if (source.getLevel() == null || source.getLevel().intValue() != 3)
+            {
+                throw new ServiceException("该操作无效：只有三级类别可以拖到空白处变为一级类别");
+            }
+            ensureNameUnique(source, 0L, categoryType);
+            int orderNum = nextOrderNum(0L, categoryType);
+            categoryMapper.updateCategoryPosition(categoryId, categoryType, 0L, 1, orderNum, updateBy);
+            return;
+        }
+
+        if (targetId == null)
+        {
+            throw new ServiceException("缺少目标类别");
+        }
+        Category target = categoryMapper.selectCategoryById(targetId);
+        if (StringUtils.isNull(target))
+        {
+            throw new ServiceException("目标类别不存在或已被删除");
+        }
+        if (!StringUtils.equals(categoryType, target.getCategoryType()))
+        {
+            throw new ServiceException("目标类别不属于当前模块，不能移动");
+        }
+        if (categoryId.equals(targetId))
+        {
+            throw new ServiceException("该操作无效：不能拖到自己身上");
+        }
+        if (isDescendant(targetId, categoryId))
+        {
+            throw new ServiceException("该操作无效：不能拖到自己的下级");
+        }
+
+        // 放入目标类别：二级进一级，三级进二级
+        if ("inside".equals(position))
+        {
+            int newLevel;
+            if (source.getLevel() != null && source.getLevel().intValue() == 2
+                    && target.getLevel() != null && target.getLevel().intValue() == 1)
+            {
+                newLevel = 2;
+            }
+            else if (source.getLevel() != null && source.getLevel().intValue() == 3
+                    && target.getLevel() != null && target.getLevel().intValue() == 2)
+            {
+                newLevel = 3;
+            }
+            else
+            {
+                throw new ServiceException("该操作无效：二级类别只能拖入一级类别，三级类别只能拖入二级类别");
+            }
+
+            if (targetId.equals(sourceParentId))
+            {
+                throw new ServiceException("该类别已经在目标父级下");
+            }
+
+            ensureNameUnique(source, targetId, categoryType);
+            int orderNum = nextOrderNum(targetId, categoryType);
+            categoryMapper.updateCategoryPosition(categoryId, categoryType, targetId, newLevel, orderNum, updateBy);
+            return;
+        }
+
+        // 同级子类排序：必须同父级、同层级，且父级不是根
+        if ("before".equals(position) || "after".equals(position))
+        {
+            if (source.getLevel() == null || target.getLevel() == null
+                    || source.getLevel().intValue() != target.getLevel().intValue())
+            {
+                throw new ServiceException("该操作无效：只有同一层级的同级类别可以拖拽排序");
+            }
+            Long targetParentId = target.getParentId() == null ? 0L : target.getParentId();
+            if (!sourceParentId.equals(targetParentId))
+            {
+                throw new ServiceException("该操作无效：只有同一个父级下的子类别可以拖拽互换位置");
+            }
+            if (sourceParentId.longValue() == 0L)
+            {
+                throw new ServiceException("该操作无效：一级类别不支持拖拽排序");
+            }
+            reorderSiblings(source, target, position, categoryType, updateBy);
+            return;
+        }
+
+        throw new ServiceException("该操作无效：不支持的拖拽方式");
+    }
+
+    /**
+     * 同级排序：按当前顺序取出所有兄弟节点，摘掉被拖节点后插到目标前/后，再统一重排 order_num。
+     */
+    private void reorderSiblings(Category source, Category target, String position, String categoryType, String updateBy)
+    {
+        Long parentId = source.getParentId() == null ? 0L : source.getParentId();
+        Category query = new Category();
+        query.setCategoryType(categoryType);
+        query.setParentId(parentId);
+        List<Category> siblings = categoryMapper.selectCategoryList(query);
+
+        List<Category> ordered = new ArrayList<>();
+        for (Category item : siblings)
+        {
+            if (!item.getCategoryId().equals(source.getCategoryId()))
+            {
+                ordered.add(item);
+            }
+        }
+
+        int targetIndex = -1;
+        for (int i = 0; i < ordered.size(); i++)
+        {
+            if (ordered.get(i).getCategoryId().equals(target.getCategoryId()))
+            {
+                targetIndex = i;
+                break;
+            }
+        }
+        if (targetIndex < 0)
+        {
+            throw new ServiceException("目标类别不在同一父级下，无法排序");
+        }
+        if ("after".equals(position))
+        {
+            targetIndex++;
+        }
+        ordered.add(targetIndex, source);
+
+        for (int i = 0; i < ordered.size(); i++)
+        {
+            Category item = ordered.get(i);
+            categoryMapper.updateCategoryPosition(item.getCategoryId(), categoryType,
+                    parentId, source.getLevel(), i + 1, updateBy);
+        }
+    }
+
+    /**
+     * 目标父级下不能有同名类别，否则拖过去会出现两个同名节点。
+     */
+    private void ensureNameUnique(Category source, Long parentId, String categoryType)
+    {
+        Category probe = new Category();
+        probe.setCategoryId(source.getCategoryId());
+        probe.setCategoryName(source.getCategoryName());
+        probe.setParentId(parentId);
+        probe.setCategoryType(categoryType);
+        if (!checkCategoryNameUnique(probe))
+        {
+            throw new ServiceException("目标父级下已存在同名类别“" + source.getCategoryName() + "”");
+        }
+    }
+
+    /**
+     * 追加到兄弟节点末尾。
+     */
+    private int nextOrderNum(Long parentId, String categoryType)
+    {
+        Category query = new Category();
+        query.setCategoryType(categoryType);
+        query.setParentId(parentId);
+        List<Category> siblings = categoryMapper.selectCategoryList(query);
+        int max = 0;
+        for (Category item : siblings)
+        {
+            if (item.getOrderNum() != null && item.getOrderNum().intValue() > max)
+            {
+                max = item.getOrderNum().intValue();
+            }
+        }
+        return max + 1;
+    }
+
+    /**
+     * 判断 nodeId 是否在 ancestorId 的下级链路上。
+     */
+    private boolean isDescendant(Long nodeId, Long ancestorId)
+    {
+        Long cursor = nodeId;
+        int guard = 0;
+        while (cursor != null && cursor.longValue() != 0L && guard++ < 20)
+        {
+            if (cursor.equals(ancestorId))
+            {
+                return true;
+            }
+            Category current = categoryMapper.selectCategoryById(cursor);
+            if (StringUtils.isNull(current))
+            {
+                break;
+            }
+            cursor = current.getParentId();
+        }
+        return false;
     }
 
     /**

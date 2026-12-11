@@ -51,6 +51,22 @@ public interface ICategoryService
     public int updateCategory(Category category);
 
     /**
+     * 拖拽调整类别位置（仅管理员）。
+     *
+     * position 取值：
+     *   inside —— 放入目标类别：二级放入一级，三级放入二级；
+     *   before / after —— 同级子类别之间排序；
+     *   root —— 三级类别拖到空白处，变成一级类别。
+     *
+     * @param categoryId 要移动的类别ID
+     * @param targetId 目标类别ID；position=root 时可为 0
+     * @param position 拖拽方式
+     * @param categoryType 当前模块的类别类型，用于防止跨模块移动
+     * @param updateBy 更新人
+     */
+    public void moveCategory(Long categoryId, Long targetId, String position, String categoryType, String updateBy);
+
+    /**
      * 批量逻辑删除类别
      *
      * @param ids 需要删除的数据ID

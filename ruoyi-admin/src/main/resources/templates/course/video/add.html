@@ -33,14 +33,15 @@
 					<div class="file-loading">
 						<input id="videoFile" name="file" type="file">
 					</div>
-					<div class="help-block">支持 mp4 / avi / rmvb，上传成功后地址自动填入</div>
+					<div class="help-block">支持 mp4 / avi / rmvb，可拖拽或点击选择，上传成功后自动读取时长</div>
 				</div>
 			</div>
 			<div class="form-group">
 				<label class="col-sm-3 control-label">时长（秒）：</label>
 				<div class="col-sm-8">
-					<!-- 可留空：客户端播放时会上报补填；填了以后列表/进度条都能算百分比 -->
-					<input class="form-control" type="number" name="duration" id="duration" min="0" placeholder="例如 600，可留空">
+					<!-- 上传后自动读取，只读，避免手填和实际视频对不上 -->
+					<input class="form-control" type="text" name="duration" id="duration" value="0" readonly style="background:#f5f5f5;">
+					<div class="help-block">上传视频后自动读取，不可修改</div>
 				</div>
 			</div>
 			<div class="form-group">
@@ -56,20 +57,29 @@
 	<script type="text/javascript">
 		var prefix = ctx + "course/video";
 
-		/* 视频不预览：bootstrap-fileinput 的预览会把整个文件读进浏览器内存，
-		   几百 MB 的视频会直接把页面卡死，只留文件名即可 */
+		/* 视频不生成 video 预览：bootstrap-fileinput 的预览会把整个文件读进浏览器内存，
+		   几百 MB 的视频会直接把页面卡死；只保留文件名和拖拽区 */
 		$("#videoFile").fileinput({
             uploadUrl: ctx + 'common/upload',
             maxFileCount: 1,
             autoReplace: true,
             allowedFileExtensions: ['mp4', 'avi', 'rmvb'],
-            showPreview: false
+            showPreview: true,
+            allowedPreviewTypes: [],
+            dropZoneEnabled: true,
+            browseOnZoneClick: true,
+            showUpload: false,
+            dropZoneTitle: '拖拽视频到这里…<br>或点击选择文件'
+        }).on('filebatchselected', function () {
+            $("#videoFile").fileinput("upload");
         }).on('fileuploaded', function (event, data, previewId, index) {
         	var rsp = data.response;
             if (rsp.code == 0) {
             	$("#videoUrl").val(rsp.fileName);
             	if (rsp.duration != null && rsp.duration > 0) {
             		$("#duration").val(rsp.duration);
+            	} else {
+            		readDuration(rsp.fileName);
             	}
             } else {
             	$.modal.alertError(rsp.msg);
@@ -77,6 +87,23 @@
         }).on('fileremoved', function () {
             $("#videoUrl").val('');
         });
+
+		/* 浏览器读不到 MP4 索引时，用 video 元素再探一次时长 */
+		function readDuration(url) {
+			if (!url) {
+				return;
+			}
+			var probe = document.createElement("video");
+			probe.preload = "metadata";
+			probe.onloadedmetadata = function () {
+				if (isFinite(probe.duration) && probe.duration > 0) {
+					$("#duration").val(Math.round(probe.duration));
+				}
+				probe.removeAttribute("src");
+				probe.load();
+			};
+			probe.src = url;
+		}
 
 		$("#form-video-add").validate({
 			onkeyup: false,

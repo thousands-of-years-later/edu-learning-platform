@@ -281,6 +281,8 @@ public class CourseOrderServiceImpl implements ICourseOrderService
         }
         if (ShopOrder.STATUS_PAID.equals(order.getOrderStatus()))
         {
+            // 兼容历史已支付订单：支付成功但购物车还留着同一门课时，只清这一门
+            removePaidCourseFromCart(order);
             return payResult(order, true);
         }
         if (!ShopOrder.STATUS_PENDING_PAYMENT.equals(order.getOrderStatus()))
@@ -310,8 +312,19 @@ public class CourseOrderServiceImpl implements ICourseOrderService
                 order.getOrderId(), order.getProductId(), order.getProductName(),
                 amount, paymentMethod);
 
+        // 支付成功后只把这一门课移出购物车，其他课程不动
+        removePaidCourseFromCart(order);
+
         ShopOrder latest = shopOrderMapper.selectCourseOrderById(order.getOrderId());
         return payResult(latest == null ? order : latest, false);
+    }
+
+    private void removePaidCourseFromCart(ShopOrder order)
+    {
+        if (order != null && order.getUserId() != null && order.getProductId() != null)
+        {
+            courseCartMapper.deleteByUserAndCourse(order.getUserId(), order.getProductId());
+        }
     }
 
     private Map<String, Object> payResult(ShopOrder order, boolean alreadyPaid)

@@ -66,11 +66,35 @@ public class CourseController extends BaseController
 
     @RequiresPermissions("course:course:view")
     @GetMapping()
-    public String course(ModelMap mmap)
+    public String course(ModelMap mmap, String scope)
     {
+        // 默认就是「我的课程」；管理员只有显式进 /all 才看全部
+        boolean all = "all".equals(scope) && isAdmin();
+        mmap.put("scope", all ? "all" : "mine");
         // 列表页的「类别」筛选项
         mmap.put("categories", selectCourseCategories());
         return prefix + "/course";
+    }
+
+    /**
+     * 管理员「课程管理」入口：看全部课程。
+     * 普通用户即使访问也退回「我的课程」。
+     */
+    @RequiresPermissions("course:course:view")
+    @GetMapping("/all")
+    public String all(ModelMap mmap)
+    {
+        return course(mmap, "all");
+    }
+
+    /**
+     * 兼容旧入口：创作者中心「我的课程」。
+     */
+    @RequiresPermissions("course:course:view")
+    @GetMapping("/mine")
+    public String mine(ModelMap mmap)
+    {
+        return course(mmap, "mine");
     }
 
     @RequiresPermissions("course:course:add")
@@ -100,10 +124,11 @@ public class CourseController extends BaseController
      */
     @PostMapping("/list")
     @ResponseBody
-    public TableDataInfo list(Course course)
+    public TableDataInfo list(Course course, String scope)
     {
-        // 普通用户只能看自己的课程；管理员看全部
-        if (!isAdmin())
+        // 默认只看本人；管理员只有 scope=all 时才看全部
+        boolean all = "all".equals(scope) && isAdmin();
+        if (!all)
         {
             course.setAuthorId(ShiroUtils.getUserId());
         }
@@ -116,8 +141,13 @@ public class CourseController extends BaseController
     @RequiresPermissions("course:course:export")
     @PostMapping("/export")
     @ResponseBody
-    public AjaxResult export(Course course)
+    public AjaxResult export(Course course, String scope)
     {
+        boolean all = "all".equals(scope) && isAdmin();
+        if (!all)
+        {
+            course.setAuthorId(ShiroUtils.getUserId());
+        }
         List<Course> list = courseService.selectCourseList(course);
         ExcelUtil<Course> util = new ExcelUtil<Course>(Course.class);
         return util.exportExcel(list, "课程数据");

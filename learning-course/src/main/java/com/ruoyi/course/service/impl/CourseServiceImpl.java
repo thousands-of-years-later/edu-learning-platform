@@ -152,10 +152,13 @@ public class CourseServiceImpl implements ICourseService
         boolean owner = viewerId != null && (viewerId.longValue() == 1L
                 || (course.getAuthorId() != null && course.getAuthorId().equals(viewerId)));
         boolean enrolled = viewerId != null && isEnrolled(viewerId, courseId);
+        boolean inCart = viewerId != null && !enrolled
+                && courseMapper.countCartByUserAndCourse(viewerId, courseId) > 0;
         boolean locked = !free && !enrolled && !owner;
 
         course.setIsFree(free ? 1 : 0);
         course.setIsJoined(enrolled);
+        course.setInCart(inCart);
         course.setVideoLocked(locked);
 
         if (locked)

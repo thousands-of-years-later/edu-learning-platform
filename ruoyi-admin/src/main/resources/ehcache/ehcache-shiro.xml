@@ -30,10 +30,10 @@
         <heap unit="entries">10000</heap>
     </cache-template>
 
-    <!-- 登录记录缓存模板：锁定10分钟 -->
+    <!-- 登录记录缓存：最长锁定 60 分钟，缓存保留 24 小时；锁定截止时间记录在 LoginRecord 中 -->
     <cache-template name="loginRecordTemplate">
         <expiry>
-            <tti unit="minutes">10</tti>
+            <tti unit="hours">24</tti>
         </expiry>
         <heap unit="entries">2000</heap>
     </cache-template>

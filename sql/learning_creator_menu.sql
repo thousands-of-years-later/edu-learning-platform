@@ -28,6 +28,16 @@ select '我的课程', @creatorMenuId, 1, '/course/course', 'menuItem', 'C', '0'
   from dual
  where not exists (select 1 from sys_menu where parent_id = @creatorMenuId and menu_name = '我的课程' and menu_type = 'C');
 
+-- 已执行过旧脚本的环境：恢复「我的课程」为仅本人入口
+update sys_menu
+   set url = '/course/course', remark = '我的课程（仅本人）'
+ where parent_id = @creatorMenuId and menu_name = '我的课程' and menu_type = 'C';
+
+-- 管理员「课程管理」走 /all；/course/course 留给「我的课程」，避免旧标签页串数据
+update sys_menu
+   set url = '/course/course/all'
+ where perms = 'course:course:view' and menu_name = '课程管理' and menu_type = 'C';
+
 insert into sys_menu (menu_name, parent_id, order_num, url, target, menu_type, visible, is_refresh, perms, icon, create_by, create_time, update_by, update_time, remark)
 select '我的学习', @creatorMenuId, 2, '/creator/learning', 'menuItem', 'C', '0', '1',
        'creator:learning:view', 'fa fa-graduation-cap', 'admin', sysdate(), '', null, '已购/已加入课程'

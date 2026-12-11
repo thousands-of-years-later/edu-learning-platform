@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.common.agent.CommunityIndexTrigger;
 import com.ruoyi.common.ws.WsEventPublisher;
 import com.ruoyi.community.domain.Post;
 import com.ruoyi.community.mapper.PostMapper;
@@ -41,6 +42,10 @@ public class PostServiceImpl implements IPostService
     /** 论坛事件推送：发帖/审核通过后广播给订阅者 */
     @Autowired
     private WsEventPublisher wsEventPublisher;
+
+    /** 社区问答索引：帖子可见性变化后通知智能体重建（异步、节流） */
+    @Autowired
+    private CommunityIndexTrigger communityIndexTrigger;
 
     /**
      * 查询帖子列表
@@ -95,6 +100,8 @@ public class PostServiceImpl implements IPostService
         if (rows > 0 && Post.STATUS_PUBLISHED.equals(post.getStatus()))
         {
             publishPostCreated(post);
+            // 新帖进社区问答索引；5 分钟窗口内合并
+            communityIndexTrigger.request(false);
         }
         return rows;
     }
@@ -130,7 +137,15 @@ public class PostServiceImpl implements IPostService
         // 违禁词：标题取本次提交的，没提交就用库里的；正文用最终生效的内容
         String title = post.getPostTitle() != null ? post.getPostTitle() : old.getPostTitle();
         sensitiveWordService.checkText(title, content);
-        return postMapper.updatePost(post);
+        int rows = postMapper.updatePost(post);
+        if (rows > 0)
+        {
+            // 已发布帖子的改动要及时进索引（标题/正文都参与检索）；
+            // 一旦变成下架、撤稿、驳回等不可见状态，违规内容要立刻从索引里消失，不走节流
+            boolean visible = Post.STATUS_PUBLISHED.equals(post.getStatus());
+            communityIndexTrigger.request(!visible);
+        }
+        return rows;
     }
 
     /**
@@ -175,6 +190,11 @@ public class PostServiceImpl implements IPostService
         postMapper.softDeleteCommentByPostIds(postIds);
         // 3、清掉话题关联（硬删除）：不清会留下指向已删文章的孤儿关联
         topicMapper.deletePostTopicsByPostIds(postIds);
+        if (rows > 0)
+        {
+            // 删帖立即从问答索引移除，不等 5 分钟窗口
+            communityIndexTrigger.request(true);
+        }
         return rows;
     }
 
@@ -280,6 +300,8 @@ public class PostServiceImpl implements IPostService
         if (Post.STATUS_PUBLISHED.equals(result))
         {
             publishPostCreated(old);
+            // 审核通过即进入公开列表，索引跟随（窗口内合并）
+            communityIndexTrigger.request(false);
         }
         return rows;
     }

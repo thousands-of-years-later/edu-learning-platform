@@ -17,6 +17,12 @@ logger = logging.getLogger("agent-service")
 app = FastAPI(title="edu-learning-agent", version="0.1.0")
 
 
+@app.on_event("startup")
+async def _start_community_index_guard() -> None:
+    """社区索引兜底巡检：触发丢失或服务重启后，最多 10 分钟自动补齐。"""
+    app.state.community_index_guard = asyncio.create_task(community_rag.watch_forever())
+
+
 def verify_token(x_internal_token: Optional[str] = Header(default=None)) -> None:
     if not config.AGENT_INTERNAL_TOKEN or x_internal_token != config.AGENT_INTERNAL_TOKEN:
         raise HTTPException(status_code=401, detail="invalid internal token")

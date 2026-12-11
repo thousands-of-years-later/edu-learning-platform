@@ -1,14 +1,22 @@
 """社区帖子 RAG：已发布帖子入库，回答并引用 postId。"""
+import asyncio
 import datetime
 import json
+import logging
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import numpy as np
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 
 from . import config, db, llm
+
+logger = logging.getLogger("agent-service.community")
+
+# 重建是「全量删了重写」，两个请求同时跑会互相覆盖，也浪费 embedding 配额，必须串行
+_INGEST_LOCK = asyncio.Lock()
 
 SYSTEM = """你是学习平台的社区问答助手。只能根据提供的社区帖子回答，不要使用帖子之外的知识。
 要求：
@@ -79,13 +87,20 @@ def _load() -> Dict[str, Any]:
 
 
 def _save(chunks: List[Dict[str, Any]]) -> None:
+    """原子写：先写 .tmp 再 rename，避免问答侧读到半截 JSON。"""
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    post_ids = [c["metadata"].get("postId") for c in chunks if c.get("metadata")]
     payload = {
         "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "post_count": len(chunks),
+        "max_post_id": max(post_ids) if post_ids else None,
         "chunks": chunks,
     }
-    with config.COMMUNITY_INDEX_FILE.open("w", encoding="utf-8") as fh:
+    path: Path = config.COMMUNITY_INDEX_FILE
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", encoding="utf-8") as fh:
         json.dump(payload, fh, ensure_ascii=False)
+    os.replace(tmp, path)
 
 
 def _clean(content: str) -> str:
@@ -138,16 +153,76 @@ def _post_chunks() -> List[Dict[str, Any]]:
 
 
 async def ingest() -> Dict[str, Any]:
-    chunks = _post_chunks()
-    if not chunks:
-        _save([])
-        return {"chunks": 0, "message": "没有已发布帖子"}
+    async with _INGEST_LOCK:
+        chunks = _post_chunks()
+        if not chunks:
+            _save([])
+            logger.info("community index rebuilt: 0 chunks (no published posts)")
+            return {"chunks": 0, "message": "没有已发布帖子"}
 
-    vectors = await llm.embed([chunk["text"] for chunk in chunks])
-    for chunk, vector in zip(chunks, vectors):
-        chunk["vector"] = vector
-    _save(chunks)
-    return {"chunks": len(chunks), "message": "社区帖子索引已重建"}
+        vectors = await llm.embed([chunk["text"] for chunk in chunks])
+        for chunk, vector in zip(chunks, vectors):
+            chunk["vector"] = vector
+        _save(chunks)
+        logger.info("community index rebuilt: %s chunks, maxPostId=%s",
+                    len(chunks), chunks[0]["metadata"]["postId"])
+        return {"chunks": len(chunks), "message": "社区帖子索引已重建"}
+
+
+def _published_ids(post_ids: List[int]) -> set:
+    """回查帖子状态：节流窗口内被下架/删除的帖子不能继续被引用。"""
+    ids = [int(pid) for pid in post_ids if pid is not None]
+    if not ids:
+        return set()
+    with db.engine().connect() as conn:
+        rows = conn.execute(
+            text(
+                "select post_id from learning_post "
+                " where del_flag = '0' and status = '0' and post_id in :ids"
+            ).bindparams(bindparam("ids", expanding=True)),
+            {"ids": ids},
+        ).all()
+    return {int(row[0]) for row in rows}
+
+
+def _newest_published_at() -> Optional[str]:
+    """已发布帖子里最近一次写入时间，用于判断索引是否过期。"""
+    with db.engine().connect() as conn:
+        row = conn.execute(
+            text(
+                "select max(coalesce(update_time, create_time)) from learning_post "
+                " where del_flag = '0' and status = '0'"
+            )
+        ).first()
+    return str(row[0]) if row and row[0] else None
+
+
+def is_stale() -> bool:
+    """索引里没有最近一次发帖/改帖的时间点，就认为过期。"""
+    newest = _newest_published_at()
+    if not newest:
+        return False
+    built = (_load().get("created_at") or "").replace("T", " ")
+    if not built:
+        return True
+    return newest[:19] > built[:19]
+
+
+async def watch_forever(interval: int = 600) -> None:
+    """兜底：定时检查索引是否落后于库，落后就重建（覆盖触发丢失、智能体重启等场景）。"""
+    await asyncio.sleep(60)
+    while True:
+        try:
+            async with _INGEST_LOCK:
+                stale = is_stale()
+            if stale:
+                logger.info("community index stale, rebuilding")
+                await ingest()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("community index watch failed")
+        await asyncio.sleep(interval)
 
 
 def _cosine(a: List[float], b: List[float]) -> float:
@@ -236,6 +311,10 @@ async def ask(question: str, history: Optional[List[Dict[str, str]]] = None) -> 
     if not question:
         raise ValueError("问题不能为空")
     chunks = await search(question, top_k=5)
+    if chunks:
+        # 索引最多落后 5 分钟，已下架/删除的帖子按库里状态二次过滤，避免引用违规内容
+        alive = _published_ids([c["metadata"].get("postId") for c in chunks])
+        chunks = [c for c in chunks if c["metadata"].get("postId") in alive]
     if not chunks:
         return {
             "answer": f"社区帖子中没有找到与「{question}」相关的内容。",

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.common.agent.CommunityIndexTrigger;
 import com.ruoyi.interaction.domain.Comment;
 import com.ruoyi.interaction.domain.Report;
 import com.ruoyi.interaction.mapper.ReportMapper;
@@ -46,6 +47,10 @@ public class ReportServiceImpl implements IReportService
 
     @Autowired
     private INotificationService notificationService;
+
+    /** 举报成立后帖子立刻下架，索引必须同步摘掉，不能等节流窗口 */
+    @Autowired
+    private CommunityIndexTrigger communityIndexTrigger;
 
     @Override
     public List<Map<String, String>> selectReasons()
@@ -210,6 +215,8 @@ public class ReportServiceImpl implements IReportService
             if (reportMapper.offlinePost(old.getTargetId(), remarkFor(old, text)) > 0)
             {
                 targetState = "offline";
+                // 内容已下架：索引立即重建（在事务提交后执行，见 CommunityIndexTrigger）
+                communityIndexTrigger.request(true);
                 notified = notify(ownerId, handleUserId, Report.TARGET_POST, old.getTargetId(),
                         postNotice(title, old.getReasonText(), text));
             }

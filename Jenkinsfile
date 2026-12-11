@@ -7,6 +7,11 @@ pipeline {
         disableConcurrentBuilds()
     }
 
+    triggers {
+        // 每 5 分钟检查一次 GitLab main，有新提交就自动构建部署
+        pollSCM('H/5 * * * *')
+    }
+
     environment {
         // 部署钩子运行在 192.168.100.3:7180（systemd 用户服务 deploy-hook.service）
         DEPLOY_ENDPOINT = 'http://192.168.100.3:7180/deploy'

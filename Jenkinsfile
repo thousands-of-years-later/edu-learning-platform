@@ -16,7 +16,7 @@ pipeline {
         // 部署钩子运行在 192.168.100.3:7180（systemd 用户服务 deploy-hook.service）
         DEPLOY_ENDPOINT = 'http://192.168.100.3:7180/deploy'
         DEPLOY_TOKEN    = '06effd3b57e0db403b6479f89b37a737'
-        HEALTH_URL      = 'http://192.168.100.3:7003/api/v1/login'
+        HEALTH_URL      = 'http://192.168.100.3:1000/api/v1/login'
     }
 
     stages {

@@ -151,13 +151,13 @@ ws://<host>/ws/forum?token=<api_token>
 |---|---|
 | GitLab | `http://192.168.100.247:5000/lab-leaders/u112.git`（主分支 `main`，受保护，不允许强推） |
 | Jenkins | `http://192.168.100.247:4000/job/leader-u112/`（账号 `u112`） |
-| 构建与运行 | `192.168.100.3`，Docker Compose 项目 `lab-p161`，后端 `7003`、智能体 `7004` |
+| 构建与运行 | `192.168.100.3`，Docker Compose 项目 `lab-p161`，后端 `1000`、智能体 `1001`、MySQL `1002`、MinIO `1003/1004` |
 
 流水线分三段，脚本见根目录 `Jenkinsfile`：
 
 1. **检出代码**：从 GitLab `main` 拉取，记录提交号到 `build-info.txt`。
 2. **构建并部署**：`curl` 调用 `.3` 上的部署钩子 `http://192.168.100.3:7180/deploy`（请求头 `X-Deploy-Token`）。钩子执行 `~/jenkins/deploy-from-git.sh`：`git reset --hard origin/main` → 容器内 Maven 构建（`maven:3.9-eclipse-temurin-17`，跳过测试）→ 替换 `services/backend/app.jar` → `docker compose -p lab-p161 up -d --build --no-deps backend`。
-3. **线上验收**：轮询 `http://192.168.100.3:7003/api/v1/login`，返回 200/400/401 视为就绪，否则失败。
+3. **线上验收**：轮询 `http://192.168.100.3:1000/api/v1/login`，返回 200/400/401 视为就绪，否则失败。
 
 触发方式：`Jenkinsfile` 里 `triggers { pollSCM('H/5 * * * *') }`，每 5 分钟检查一次 `main`，有新提交自动构建部署，也可在 Jenkins 页面手动「立即构建」。
 

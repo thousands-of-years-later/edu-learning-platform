@@ -18,12 +18,15 @@
 | C 端 API | `/api/v1/**`，Token 鉴权 |
 | 智能体 | 独立 `agent-service`（Python/FastAPI），由 Java 通过内网 `8100` 调用 |
 | 数据库 | MySQL 8.0，库 `learning_platform`，`utf8mb4` |
-| 缓存/文件 | Redis、阿里云 OSS |
-| p01 测试服 | `http://192.168.100.3:1000`，`/mnt/A/p01`，容器 `p01-*` |
+| 缓存/文件 | 文件走阿里云 OSS（Bucket zhinengguanggaopingtai），MinIO 作本地对象存储；当前栈未启用 Redis |
+| 实验室部署服 | `http://192.168.100.3`，部署目录 `/home/hk/jenkins/learning-platform`，容器 `lab-p161-*` |
+| 实验室端口分配 | 后端 `1000`、智能体 `1001`、MySQL `1002`、MinIO `1003`(API)/`1004`(控制台)；`1020` 起属 p02，`1060` p04，`1080` p05，不要占用 |
 | 腾讯云生产 | `http://43.142.9.214:8080`，`/www/wwwroot/edu-smart-learning`，容器 `edu-*` |
-| 部署方式 | Docker Compose 单机编排：`mysql` + `redis` + `backend` + `agent`；容器名 `edu-*` |
-| 交付文档 | 项目主目录 `智能广告基座（学习平台）项目部署文档.docx`；部署变量模板 `deploy/.env.example` |
-| 当前功能状态 | 课程购物车/订单、课程下架/批量下架、课程删除申请审核、广告配置 A 期、忘记密码后端已实现 |
+| 部署方式 | Docker Compose 单机编排（项目名 `lab-p161`）：`mysql` + `minio` + `backend` + `agent`；无 Redis 容器 |
+| CI/CD | 代码 GitLab `http://192.168.100.247:5000/lab-leaders/u112.git`（`main` 为发布基线）；Jenkins `http://192.168.100.247:4000/job/leader-u112/` 每 5 分钟轮询，调用 `.3:7180` 部署钩子完成打包替换与重启 |
+| 代码检出 | 服务器 `/home/hk/jenkins/repo`；部署脚本 `~/jenkins/deploy-from-git.sh`；日志 `~/jenkins/deploy.log`、`~/jenkins/hook.log` |
+| 交付文档 | 项目主目录 `智能广告基座（学习平台）项目部署文档.docx`；部署变量在 `docker-compose.yml` 的 `environment` 段 |
+| 当前功能状态 | 课程购物车/订单、课程下架/批量下架、课程删除申请审核、广告配置 A 期、忘记密码后端、帖子/评论举报与后台举报审核已实现 |
 | 当前短板 | 忘记密码未接真实短信，默认 `PASSWORD_RESET_SMS_PROVIDER=log`；生产必须接短信并关闭 `PASSWORD_RESET_DEV_RETURN_CODE` |
 | 当前后台状态 | p01 已清理若依品牌与菜单；腾讯云已于 2026-12-01 同步（HEAD `42154688`），2026-12-09 的课程交易/广告/忘记密码改动尚未发布 |
 
@@ -172,7 +175,8 @@ Step 17: 标记当前阶段完成，进入下一阶段
 ### 分支约定（与根 README 一致）
 
 - `category`：日常开发分支，功能改动默认提交到这里
-- `deploy`：发布基线，服务器自动部署以它为准
+- `main`：实验室发布基线，GitLab + Jenkins 自动构建以它为准；直接推 `main` 会自动触发部署
+- `deploy`：腾讯云历史发布基线，保留不动
 - `master`：历史分支，不再直接提交
 - `feature/*`：需要隔离的大改动可从 `category` 拉出，完成后合并回 `category`
 
@@ -316,7 +320,7 @@ test(backend): 新增评论模块单元测试
    - 固定做法：先确认机器在线，再查 Docker/应用；不要把“机器离线”误判成后端崩溃。
 
 6. **端口/容器映射错误**
-   - 固定事实：p01 `1000 -> 80`，腾讯云 `8080 -> 80`；后台容器名分别是 `p01-backend`、`edu-backend`。
+   - 固定事实：实验室 `lab-p161-backend-1` 为 `1000 -> 80`（智能体 1001、MySQL 1002、MinIO 1003/1004）；腾讯云为 `8080 -> 80`，容器名 `edu-*`；旧 `p01-backend` 已停用，仅保留数据卷作回滚。
    - 固定做法：先 `docker ps` 看映射和状态，再访问对应端口；不要凭记忆猜端口。
 
 7. **PowerShell 不支持 `<` 重定向**
@@ -507,3 +511,4 @@ test(backend): 新增评论模块单元测试
 | 2026-09-17 | 1.0 | 初始版本：基于黔行智导自动开发总控协议范式，适配智能广告基座学习平台（backend / android-app / ruoyi-admin-web / docs 四模块） |
 | 2026-12-01 | 1.1 | 按当前 RuoYi 4.8.3 + agent-service 架构更新基线、模块、分支、质量门；新增“历史故障复盘与硬性防错规则”“已知未闭环问题”；push 改为用户确认后执行 |
 | 2026-12-09 | 1.2 | 补部署方式与交付文档基线；新增部署文档/`.env.example`/compose 同步规则；补充忘记密码短信、部署配置核对等待办 |
+| 2026-12-11 | 1.3 | 部署环境切到实验室 192.168.100.3 的 `lab-p161` 栈（1000/1001/1002/1003/1004）；新增 GitLab + Jenkins + 部署钩子 CI/CD 事实；`main` 改为发布基线；补充举报审核状态与 OSS/MinIO 存储口径 |

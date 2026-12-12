@@ -276,6 +276,19 @@ public class ApiV1PostController extends BaseController
     }
 
     /**
+     * 删除自己的文章（JSON 请求体）
+     *
+     * 与 /add、/edit 保持一致：客户端统一发 JSON，不能只有表单出口
+     *
+     * @param body 请求体，字段：postId
+     */
+    @PostMapping(value = "/remove", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AjaxResult removeJson(@RequestBody Map<String, String> body)
+    {
+        return remove(Convert.toLong(body.get("postId")));
+    }
+
+    /**
      * 发布文章的共同实现（表单与 JSON 出口共用，保证校验和赋值一致）
      *
      * 不直接绑定 Post：实体里的 userId / status / 计数 / isFeatured / auditRemark

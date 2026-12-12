@@ -69,6 +69,16 @@ public class CourseOrderServiceImpl implements ICourseOrderService
             throw new ServiceException("您已拥有该课程");
         }
 
+        // 同一课程的下单串行化：并发两次请求只有一个能建单，
+        // 另一个拿到锁后能读到已提交的待支付订单，直接复用（幂等）
+        shopOrderMapper.lockCourseRow(courseId);
+        List<ShopOrder> pending = shopOrderMapper.selectPendingCourseOrdersForUpdate(
+                userId, java.util.Collections.singletonList(courseId));
+        if (pending != null && !pending.isEmpty())
+        {
+            return pending.get(0);
+        }
+
         ShopOrder order = new ShopOrder();
         order.setUserId(userId);
         order.setProductId(courseId);

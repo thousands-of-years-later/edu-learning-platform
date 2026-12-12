@@ -303,4 +303,23 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		</foreach>
 	</select>
 
+	<!-- 锁定课程行：同一课程的下单请求在此串行化（短事务，仅一次 insert） -->
+	<select id="lockCourseRow" resultType="java.lang.Long">
+		select course_id from learning_course where course_id = #{courseId} for update
+	</select>
+
+	<!-- 加锁读待支付订单：拿到课程行锁后，能读到并发事务已提交的最新订单 -->
+	<select id="selectPendingCourseOrdersForUpdate" resultMap="ShopOrderResult">
+		select <include refid="orderColumns"/>
+		  from learning_shop_order o
+		 where o.user_id = #{userId}
+		   and o.order_type = 'COURSE'
+		   and o.order_status = 'PENDING_PAYMENT'
+		   and o.product_id in
+		<foreach collection="courseIds" item="courseId" open="(" separator="," close=")">
+			#{courseId}
+		</foreach>
+		 for update
+	</select>
+
 </mapper>

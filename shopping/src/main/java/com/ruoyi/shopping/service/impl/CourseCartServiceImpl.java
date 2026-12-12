@@ -215,7 +215,15 @@ public class CourseCartServiceImpl implements ICourseCartService
         checkCheckoutSize(ids);
         Map<Long, Course> courses = validateCheckoutCourses(userId, ids);
 
-        List<ShopOrder> pending = shopOrderMapper.selectPendingCourseOrders(userId, ids);
+        // 按 courseId 升序锁课程行，串行化并发结算；锁后续查询能读到最新提交的订单
+        List<Long> lockedIds = new ArrayList<>(ids);
+        lockedIds.sort(Long::compareTo);
+        for (Long lockedId : lockedIds)
+        {
+            shopOrderMapper.lockCourseRow(lockedId);
+        }
+
+        List<ShopOrder> pending = shopOrderMapper.selectPendingCourseOrdersForUpdate(userId, ids);
         if (pending != null && !pending.isEmpty())
         {
             throw new ServiceException("存在待支付订单，请先在订单列表支付或取消");

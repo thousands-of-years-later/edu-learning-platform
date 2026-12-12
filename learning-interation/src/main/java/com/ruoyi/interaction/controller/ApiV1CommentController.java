@@ -124,6 +124,35 @@ public class ApiV1CommentController extends BaseController
     }
 
     /**
+     * 修改自己发表的评论
+     *
+     * 只改正文：目标类型/ID、楼层、被回复人一律不动（改内容不该把评论挪到别处，
+     * 也不该改写「回复了谁」）。已删除、已被违规隐藏的评论拒绝修改。
+     *
+     * @param commentId 评论ID
+     * @param content   新正文（≤500 字）
+     * @return {code:0, msg:"修改成功", commentId, content}
+     */
+    @PostMapping("/edit")
+    public AjaxResult edit(Long commentId, String content)
+    {
+        AjaxResult ajax = AjaxResult.success("修改成功");
+        ajax.putAll(commentService.updateComment(ApiContext.getUserId(), commentId, content));
+        return ajax;
+    }
+
+    /**
+     * 修改自己发表的评论（JSON 请求体）
+     *
+     * @param body 请求体，字段同表单：commentId、content
+     */
+    @PostMapping(value = "/edit", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AjaxResult editJson(@RequestBody Map<String, String> body)
+    {
+        return edit(Convert.toLong(body.get("commentId")), body.get("content"));
+    }
+
+    /**
      * 删除自己发表的评论（一级评论会级联删掉它名下的全部回复）
      *
      * 只收 commentId：目标类型/ID 由后端从评论本身取，

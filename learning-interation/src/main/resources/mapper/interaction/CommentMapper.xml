@@ -152,6 +152,19 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		 where ${idColumn} = #{targetId} and del_flag = '0'
 	</update>
 
+	<!-- 作者修改自己的评论：owner + 未删 + 未隐藏，三个条件都交给数据库判定 -->
+	<update id="updateContent">
+		update learning_comment set content = #{content}, update_time = sysdate()
+		 where comment_id = #{commentId} and user_id = #{userId}
+		   and del_flag = '0' and status = '0'
+	</update>
+
+	<!-- 后台修改：不做 owner 校验，只要求未删除（被隐藏的也允许管理员修正原文） -->
+	<update id="updateContentByAdmin">
+		update learning_comment set content = #{content}, update_time = sysdate()
+		 where comment_id = #{commentId} and del_flag = '0'
+	</update>
+
 	<!-- 后台删除：不做 owner 校验，只保证删的是未删除的那一条 -->
 	<update id="softDeleteByAdmin">
 		update learning_comment set del_flag = '2', update_time = sysdate()

@@ -79,6 +79,20 @@ public class TopicServiceImpl implements ITopicService
     }
 
     @Override
+    @Transactional
+    public int rebindTopics(Long postId, String topicIds)
+    {
+        // 先解析校验：无效话题要在删旧关联之前报错，否则旧话题被清空、新话题又绑不上
+        List<Long> ids = parseAndCheckTopicIds(topicIds);
+        topicMapper.deletePostTopicsByPostIds(new Long[] { postId });
+        if (ids.isEmpty())
+        {
+            return 0;
+        }
+        return topicMapper.insertPostTopics(postId, ids);
+    }
+
+    @Override
     public List<Long> parseAndCheckTopicIds(String topicIds)
     {
         // 客户端可能传 "1,2,3"；空白/空串 = 没选话题

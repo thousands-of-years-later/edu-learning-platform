@@ -42,6 +42,18 @@ public interface ITopicService
     public int bindTopics(Long postId, String topicIds);
 
     /**
+     * 重设文章的话题（先解绑旧的，再绑新的）
+     *
+     * 编辑文章时用：bindTopics 是 insert ignore，只加不删，改话题会越改越多。
+     * topicIds 为空串时只解绑不绑新的（= 清空话题）。
+     *
+     * @param postId   文章ID
+     * @param topicIds 话题ID串（逗号分隔，可为空串）
+     * @return 新绑定条数
+     */
+    public int rebindTopics(Long postId, String topicIds);
+
+    /**
      * 校验话题ID串是否合法（存在且可用、数量不超过上限），发帖前调用
      *
      * @return 解析后的去重话题ID列表（空表示没选话题）

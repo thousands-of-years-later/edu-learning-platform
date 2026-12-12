@@ -154,6 +154,30 @@ public interface CommentMapper
                                                            @Param("targetId") Long targetId);
 
     /**
+     * 修改自己发表的评论（CAS）
+     *
+     * where 带 user_id 与 del_flag='0'、status='0'：把「只能改自己的」「已删/已隐藏不再改」
+     * 交给数据库判定，影响 0 行就说明状态在服务层校验之后变了，调用方报错。
+     *
+     * @param commentId 评论ID
+     * @param userId    评论人用户ID
+     * @param content   新正文
+     * @return 影响行数
+     */
+    public int updateContent(@Param("commentId") Long commentId,
+                             @Param("userId") Long userId,
+                             @Param("content") String content);
+
+    /**
+     * 后台修改评论（不做 owner 校验，管理员可改任何人的评论）
+     *
+     * where 只带 del_flag='0'：已删除的不能再改，被隐藏的允许管理员修正后重新放行
+     * （status 由后台单独维护，这里不动）。
+     */
+    public int updateContentByAdmin(@Param("commentId") Long commentId,
+                                    @Param("content") String content);
+
+    /**
      * 后台逻辑删除一条评论（不做 owner 校验，管理员可删任何人的评论）
      *
      * where 带 del_flag='0'：返回影响行数，调用方据此决定要不要减计数

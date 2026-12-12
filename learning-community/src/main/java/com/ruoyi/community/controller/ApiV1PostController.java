@@ -110,6 +110,51 @@ public class ApiV1PostController extends BaseController
     }
 
     /**
+     * 修改自己的文章（正文类改动退回「3 待审核」）
+     *
+     * 只接受标题/分类/正文/话题；作者、计数、精华、审核备注一律服务端决定。
+     * 状态规则：
+     *   · 草稿修改后仍是草稿，不送审
+     *   · 已发布 / 已驳回 / 待审核 修改后回到「待审核」—— 不允许用编辑接口绕过审核直接发布
+     *   · 已下架不允许作者修改（管理动作，需管理员介入）
+     *
+     * @param postId     文章ID
+     * @param postTitle  标题（≤200 字；不传沿用原值）
+     * @param categoryId 文章类别ID（不传沿用原值）
+     * @param content    正文（不传沿用原值）
+     * @param topicIds   话题ID，逗号分隔（不传则不改话题；传空串 = 清空话题）
+     * @return {code:0, msg, postId, status}
+     */
+    @PostMapping("/edit")
+    public AjaxResult edit(Long postId, String postTitle, Long categoryId, String content, String topicIds)
+    {
+        return modify(postId, postTitle, categoryId, content, topicIds);
+    }
+
+    /**
+     * 修改自己的文章（JSON 请求体）
+     *
+     * @param body 请求体，字段同表单：postId、postTitle、categoryId、content、topicIds（可选）
+     */
+    @PostMapping(value = "/edit", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AjaxResult editJson(@RequestBody Map<String, String> body)
+    {
+        String rawPostId = body.get("postId");
+        Long postId = Convert.toLong(rawPostId);
+        if (postId == null)
+        {
+            return AjaxResult.error("文章ID不能为空");
+        }
+        String rawCategoryId = body.get("categoryId");
+        Long categoryId = Convert.toLong(rawCategoryId);
+        if (categoryId == null && StringUtils.isNotEmpty(rawCategoryId))
+        {
+            return AjaxResult.error("文章分类不合法");
+        }
+        return modify(postId, body.get("postTitle"), categoryId, body.get("content"), body.get("topicIds"));
+    }
+
+    /**
      * 已发布文章列表（分页；可按社区类别、精华、排序方式筛选）
      *
      * categoryId 不传 = 全部分类（社区信息流）；传了只返回该分类的文章。
@@ -281,6 +326,89 @@ public class ApiV1PostController extends BaseController
         AjaxResult ajax = AjaxResult.success("提交成功，等待审核");
         ajax.put("postId", post.getPostId());
         ajax.put("status", post.getStatus());
+        return ajax;
+    }
+
+    /**
+     * 编辑文章的共同实现（表单与 JSON 出口共用，保证校验和状态规则一致）
+     *
+     * 不直接绑定 Post：实体里的 userId / 计数 / isFeatured / auditRemark 都可能被伪造，
+     * 这里只组装允许作者改的四个字段，其余由 PostServiceImpl.updatePost 用库里的值覆盖。
+     */
+    private AjaxResult modify(Long postId, String postTitle, Long categoryId, String content, String topicIds)
+    {
+        Long userId = ApiContext.getUserId();
+        if (userId == null)
+        {
+            throw new ServiceException("请先登录");
+        }
+        if (postId == null)
+        {
+            throw new ServiceException("文章ID不能为空");
+        }
+        Post old = postService.selectPostById(postId);
+        if (old == null)
+        {
+            throw new ServiceException("文章不存在或已被删除");
+        }
+        if (!userId.equals(old.getUserId()))
+        {
+            throw new ServiceException("只能修改自己发布的文章");
+        }
+        if (Post.STATUS_OFFLINE.equals(old.getStatus()))
+        {
+            throw new ServiceException("文章已被下架，无法修改");
+        }
+
+        String title = StringUtils.trim(postTitle);
+        if (StringUtils.isEmpty(title))
+        {
+            title = old.getPostTitle();
+        }
+        if (title.length() > 200)
+        {
+            throw new ServiceException("标题长度不能超过200个字符");
+        }
+        String text = content != null ? content : old.getContent();
+        if (StringUtils.isBlank(text))
+        {
+            throw new ServiceException("帖子内容不能为空");
+        }
+        if (text.length() > 65535)
+        {
+            throw new ServiceException("帖子内容长度不能超过65535个字符");
+        }
+        Long finalCategoryId = categoryId != null ? categoryId : old.getCategoryId();
+        checkArticleCategory(finalCategoryId);
+        // 话题先校验：无效话题必须在写库之前报错，否则文章已改、话题没绑上
+        if (topicIds != null)
+        {
+            topicService.parseAndCheckTopicIds(topicIds);
+        }
+
+        boolean draft = Post.STATUS_DRAFT.equals(old.getStatus());
+        Post post = new Post();
+        post.setPostId(postId);
+        post.setPostTitle(title);
+        post.setCategoryId(finalCategoryId);
+        post.setContent(text);
+        // 草稿保持草稿；其余统一提交「已发布」，由 updatePost 的 resolveStatus 改写成「3 待审核」，
+        // 直接传 3 会被 resolveStatus 当成伪造值沿用原状态，反而绕过了审核
+        post.setStatus(draft ? Post.STATUS_DRAFT : Post.STATUS_PUBLISHED);
+        post.setUpdateBy(ApiContext.getLoginName());
+        if (postService.updatePost(post, userId, false) <= 0)
+        {
+            return AjaxResult.error("修改失败，请稍后重试");
+        }
+        // 传了才动话题：null = 客户端没带这个字段，保持原状；空串 = 清空
+        if (topicIds != null)
+        {
+            topicService.rebindTopics(postId, topicIds);
+        }
+
+        AjaxResult ajax = AjaxResult.success(draft ? "保存成功" : "修改成功，等待审核");
+        ajax.put("postId", postId);
+        ajax.put("status", draft ? Post.STATUS_DRAFT : Post.STATUS_PENDING);
         return ajax;
     }
 

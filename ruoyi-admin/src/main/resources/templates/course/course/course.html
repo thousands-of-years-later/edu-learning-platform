@@ -391,7 +391,15 @@
 		        },
 		        {
 		            field: 'intro',
-		            title: '简介'
+		            title: '简介',
+		            formatter: function(value) {
+		                if (value === null || value === undefined || value === '') return '';
+		                var text = String(value).replace(/\s+/g, ' ').trim();
+		                if (text.length > 15) text = text.substring(0, 15) + '……';
+		                return text.replace(/[&<>"']/g, function(ch) {
+		                    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch];
+		                });
+		            }
 		        },
 		        {
 		            field: 'likeCount',

@@ -1,7 +1,10 @@
 """课程 RAG：课程简介 + 章节/小节标题入库，DashScope 向量检索。"""
+import asyncio
 import datetime
 import hashlib
 import json
+import logging
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -10,6 +13,11 @@ import numpy as np
 from sqlalchemy import text
 
 from . import config, db, intent, llm
+
+logger = logging.getLogger(__name__)
+
+# 重建是「全量删了重写」，并发会互相覆盖并浪费 embedding 配额，必须串行
+_INGEST_LOCK = asyncio.Lock()
 
 SYSTEM = """你是学习平台的课程答疑助手。只能根据提供的课程资料回答，不要使用资料之外的知识。
 要求：
@@ -110,19 +118,73 @@ def _drop_known(candidates: List[Dict[str, str]],
 def _load() -> Dict[str, Any]:
     path: Path = config.RAG_INDEX_FILE
     if not path.exists():
-        return {"chunks": [], "created_at": None}
+        return {"chunks": [], "created_at": None, "source_max_time": None}
     with path.open("r", encoding="utf-8") as fh:
         return json.load(fh)
 
 
-def _save(chunks: List[Dict[str, Any]]) -> None:
+def _save(chunks: List[Dict[str, Any]], source_max_time: str = "") -> None:
+    """原子写：先写 .tmp 再 rename，避免问答侧读到半截 JSON。"""
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     payload = {
         "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        # 建索引时库里的最新课程/章节/小节更新时间，下次据此判断是否需要重建
+        "source_max_time": source_max_time or None,
         "chunks": chunks,
     }
-    with config.RAG_INDEX_FILE.open("w", encoding="utf-8") as fh:
+    path: Path = config.RAG_INDEX_FILE
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", encoding="utf-8") as fh:
         json.dump(payload, fh, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def _newest_updated_at() -> str:
+    """课程、章节、小节三张表里最近的更新时间。"""
+    with db.engine().connect() as conn:
+        row = conn.execute(
+            text(
+                """
+                select greatest(
+                    coalesce((select max(update_time) from learning_course
+                               where del_flag = '0'), '1970-01-01'),
+                    coalesce((select max(update_time) from learning_course_chapter
+                               where del_flag = '0'), '1970-01-01'),
+                    coalesce((select max(update_time) from learning_course_video
+                               where del_flag = '0'), '1970-01-01')
+                )
+                """
+            )
+        ).first()
+    return str(row[0])[:19] if row and row[0] else ""
+
+
+def is_stale() -> bool:
+    """库里的课程数据比索引里记录的时间新，就认为过期。"""
+    newest = _newest_updated_at()
+    if not newest:
+        return False
+    built = (_load().get("source_max_time") or "").replace("T", " ")
+    if not built:
+        return True
+    return newest[:19] > built[:19]
+
+
+async def watch_forever(interval: int = 600) -> None:
+    """兜底：定时检查课程索引是否落后于库，落后就重建（覆盖触发丢失、服务重启）。"""
+    await asyncio.sleep(90)
+    while True:
+        try:
+            async with _INGEST_LOCK:
+                stale = is_stale()
+            if stale:
+                logger.info("course index stale, rebuilding")
+                await ingest()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("course index watch failed")
+        await asyncio.sleep(interval)
 
 
 def _course_chunks() -> List[Dict[str, Any]]:
@@ -227,17 +289,22 @@ def _course_chunks() -> List[Dict[str, Any]]:
 
 
 async def ingest() -> Dict[str, Any]:
-    """重建课程向量索引（课程简介 + 小节标题）。"""
-    chunks = _course_chunks()
-    if not chunks:
-        _save([])
-        return {"chunks": 0, "message": "没有可入库的课程"}
+    """重建课程向量索引（课程简介 + 章节正文 + 小节标题）。"""
+    async with _INGEST_LOCK:
+        # 先取库时间再读数据：重建期间的新改动会被判为过期，下轮再补
+        source_max = _newest_updated_at()
+        chunks = _course_chunks()
+        if not chunks:
+            _save([], source_max)
+            return {"chunks": 0, "message": "没有可入库的课程"}
 
-    vectors = await llm.embed([chunk["text"] for chunk in chunks])
-    for chunk, vector in zip(chunks, vectors):
-        chunk["vector"] = vector
-    _save(chunks)
-    return {"chunks": len(chunks), "message": "课程索引已重建"}
+        vectors = await llm.embed([chunk["text"] for chunk in chunks])
+        for chunk, vector in zip(chunks, vectors):
+            chunk["vector"] = vector
+        _save(chunks, source_max)
+        logger.info("course index rebuilt: %s chunks, sourceMaxTime=%s",
+                    len(chunks), source_max)
+        return {"chunks": len(chunks), "message": "课程索引已重建"}
 
 
 def _cosine(a: List[float], b: List[float]) -> float:

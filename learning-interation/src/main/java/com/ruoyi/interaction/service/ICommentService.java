@@ -67,6 +67,31 @@ public interface ICommentService
     public Map<String, Object> deleteComment(Long userId, Long commentId);
 
     /**
+     * 修改自己发表的评论
+     *
+     * 只改正文，不动目标、楼层、被回复人：改内容不该把评论挪到别的内容下，
+     * 也不该改写「回复了谁」的语义。已删除、已被违规隐藏的评论不允许再改。
+     *
+     * @param userId    操作用户ID（由控制器从登录态取）
+     * @param commentId 评论ID
+     * @param content   新正文（纯文本，≤500 字）
+     * @return {commentId, content}
+     */
+    public Map<String, Object> updateComment(Long userId, Long commentId, String content);
+
+    /**
+     * 后台修改评论（管理员可改任何人的评论）
+     *
+     * 与 updateComment 的差别只有"不校验作者"；同样只写正文，不动归属与楼层。
+     * 已删除的评论不能再改（保留原状供追溯）。
+     *
+     * @param commentId 评论ID
+     * @param content   新正文
+     * @return {commentId, content}
+     */
+    public Map<String, Object> updateCommentByAdmin(Long commentId, String content);
+
+    /**
      * 内容简介（标题 + 阅读/点赞/收藏/评论数），给"从内容页查看评论"的页面头部用
      *
      * @param targetType 目标类型（1帖子 2课程 3短视频）

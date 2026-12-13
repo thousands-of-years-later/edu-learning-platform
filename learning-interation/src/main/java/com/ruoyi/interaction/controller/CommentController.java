@@ -106,6 +106,28 @@ public class CommentController extends BaseController
     }
 
     /**
+     * 修改一条评论（管理员可改任何人的评论）
+     *
+     * 只改正文，不动归属、楼层与目标；改完仍是同一条评论、同一位置。
+     *
+     * @param commentId 评论ID
+     * @param content   新正文（≤500 字）
+     */
+    @Log(title = "评论查看", businessType = BusinessType.UPDATE)
+    @PostMapping("/edit")
+    @ResponseBody
+    public AjaxResult edit(Long commentId, String content)
+    {
+        if (!ShiroUtils.isAdmin())
+        {
+            throw new ServiceException("只有管理员可以修改评论");
+        }
+        AjaxResult ajax = AjaxResult.success("修改成功");
+        ajax.putAll(commentService.updateCommentByAdmin(commentId, content));
+        return ajax;
+    }
+
+    /**
      * 内容简介里的发布时间是数据库 DATETIME，Map 查询会映射成 LocalDateTime；
      * Thymeleaf 的 #dates 只认 java.util.Date，所以这里统一格式化成字符串再交给页面。
      */

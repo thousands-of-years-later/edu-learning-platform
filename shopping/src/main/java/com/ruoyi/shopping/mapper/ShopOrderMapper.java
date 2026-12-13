@@ -79,4 +79,11 @@ public interface ShopOrderMapper
     /** 课程订单：查询用户在指定课程上的待支付订单 */
     public List<ShopOrder> selectPendingCourseOrders(@Param("userId") Long userId,
                                                      @Param("courseIds") List<Long> courseIds);
+
+    /** 课程订单：锁定课程行，串行化同一课程的下单，防止并发重复建单 */
+    public Long lockCourseRow(@Param("courseId") Long courseId);
+
+    /** 课程订单：查询待支付订单（加锁读，能读到并发事务已提交的最新数据） */
+    public List<ShopOrder> selectPendingCourseOrdersForUpdate(@Param("userId") Long userId,
+                                                              @Param("courseIds") List<Long> courseIds);
 }

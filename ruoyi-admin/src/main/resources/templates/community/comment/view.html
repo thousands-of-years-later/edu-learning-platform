@@ -58,7 +58,12 @@
 								<div class="comment-head">
 									<span class="comment-user" th:text="${c.userName}">评论人</span>
 									<span class="comment-time" th:text="${#dates.format(c.createTime, 'yyyy-MM-dd HH:mm:ss')}">时间</span>
-									<a class="btn btn-danger btn-xs" style="margin-left: 10px;"
+									<a class="btn btn-primary btn-xs" style="margin-left: 10px;"
+									   href="javascript:void(0)"
+									   th:onclick="'editComment(' + ${c.commentId} + ', this)'">
+										<i class="fa fa-edit"></i>修改
+									</a>
+									<a class="btn btn-danger btn-xs" style="margin-left: 6px;"
 									   href="javascript:void(0)"
 									   th:onclick="'removeComment(' + ${c.commentId} + ')'">
 										<i class="fa fa-remove"></i>删除
@@ -72,7 +77,12 @@
 										<span class="reply-to" th:if="${r.replyUserName != null and r.replyUserName != ''}"
 										      th:text="' 回复 ' + ${r.replyUserName}"> 回复 某人</span>
 										<span class="comment-time" th:text="${#dates.format(r.createTime, 'yyyy-MM-dd HH:mm:ss')}">时间</span>
-										<a class="btn btn-danger btn-xs" style="margin-left: 10px;"
+										<a class="btn btn-primary btn-xs" style="margin-left: 10px;"
+										   href="javascript:void(0)"
+										   th:onclick="'editComment(' + ${r.commentId} + ', this)'">
+											<i class="fa fa-edit"></i>修改
+										</a>
+										<a class="btn btn-danger btn-xs" style="margin-left: 6px;"
 										   href="javascript:void(0)"
 										   th:onclick="'removeComment(' + ${r.commentId} + ')'">
 											<i class="fa fa-remove"></i>删除
@@ -93,6 +103,28 @@
 		var typeLabel = /*[[${typeLabel}]]*/ '';
 		if (typeLabel) {
 			document.title = typeLabel + '评论 - 学习平台管理后台';
+		}
+
+		/* 修改评论：只改正文，楼层/归属/被回复人都不变 */
+		function editComment(commentId, btn) {
+			var $item = $(btn).closest('.comment-reply, .comment-item');
+			var current = $item.find('.comment-content').first().text();
+			layer.prompt({
+				formType: 2,
+				title: '修改评论（最多 500 字）',
+				value: current,
+				maxlength: 500,
+				area: ['560px', '220px']
+			}, function (value, index) {
+				$.post(ctx + "community/comment/edit", { commentId: commentId, content: value }, function (rsp) {
+					if (rsp.code === 0) {
+						layer.close(index);
+						location.reload();
+					} else {
+						alert(rsp.msg || "修改失败");
+					}
+				}, "json");
+			});
 		}
 
 		/* 删除评论：一级评论会连带删除它下面的回复，评论数同步变化 */

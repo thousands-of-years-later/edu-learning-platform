@@ -392,13 +392,18 @@
 		        {
 		            field: 'intro',
 		            title: '简介',
+		            width: 240,
 		            formatter: function(value) {
 		                if (value === null || value === undefined || value === '') return '';
-		                var text = String(value).replace(/\s+/g, ' ').trim();
-		                if (text.length > 15) text = text.substring(0, 15) + '……';
-		                return text.replace(/[&<>"']/g, function(ch) {
-		                    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch];
-		                });
+		                var esc = function(text) {
+		                    return text.replace(/[&<>"']/g, function(ch) {
+		                        return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch];
+		                    });
+		                };
+		                var raw = String(value).replace(/\s+/g, ' ').trim();
+		                var text = raw.length > 15 ? raw.substring(0, 15) + '……' : raw;
+		                return '<span title="' + esc(raw) + '" style="display:inline-block;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;">'
+		                    + esc(text) + '</span>';
 		            }
 		        },
 		        {

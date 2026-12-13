@@ -312,6 +312,94 @@ public class CommentServiceImpl implements ICommentService
     }
 
     @Override
+    @Transactional
+    public Map<String, Object> updateComment(Long userId, Long commentId, String content)
+    {
+        if (userId == null)
+        {
+            throw new ServiceException("请先登录");
+        }
+        if (commentId == null)
+        {
+            throw new ServiceException("评论ID不能为空");
+        }
+        String text = normalizeContent(content);
+
+        Comment old = commentMapper.selectCommentById(commentId);
+        if (old == null)
+        {
+            throw new ServiceException("评论不存在或已被删除");
+        }
+        if (!old.getUserId().equals(userId))
+        {
+            throw new ServiceException("只能修改自己发表的评论");
+        }
+        // 违规隐藏的评论对外不可见，允许作者改回去等于绕过审核，直接拒绝
+        if (Comment.STATUS_HIDDEN.equals(old.getStatus()))
+        {
+            throw new ServiceException("该评论已被处理，无法修改");
+        }
+
+        contentChecker.check(text);
+        if (commentMapper.updateContent(commentId, userId, text) == 0)
+        {
+            // 影响 0 行 = 校验之后被删除或隐藏了
+            throw new ServiceException("评论不存在或已被删除");
+        }
+
+        Map<String, Object> result = new HashMap<String, Object>();
+        result.put("commentId", commentId);
+        result.put("content", text);
+        return result;
+    }
+
+    @Override
+    @Transactional
+    public Map<String, Object> updateCommentByAdmin(Long commentId, String content)
+    {
+        if (commentId == null)
+        {
+            throw new ServiceException("评论ID不能为空");
+        }
+        String text = normalizeContent(content);
+
+        Comment old = commentMapper.selectCommentById(commentId);
+        if (old == null)
+        {
+            throw new ServiceException("评论不存在或已被删除");
+        }
+
+        contentChecker.check(text);
+        if (commentMapper.updateContentByAdmin(commentId, text) == 0)
+        {
+            throw new ServiceException("评论不存在或已被删除");
+        }
+
+        Map<String, Object> result = new HashMap<String, Object>();
+        result.put("commentId", commentId);
+        result.put("content", text);
+        return result;
+    }
+
+    /**
+     * 评论正文归一 + 长度校验（发表与修改共用，避免两处规则漂移）
+     * String.length() 按 UTF-16 计，比 varchar(500) 的按字符计更严，过了这里不会被截断
+     */
+    private String normalizeContent(String content)
+    {
+        String text = StringUtils.trim(content);
+        if (StringUtils.isEmpty(text))
+        {
+            throw new ServiceException("评论内容不能为空");
+        }
+        if (text.length() > Comment.MAX_CONTENT_LENGTH)
+        {
+            throw new ServiceException("评论内容不能超过" + Comment.MAX_CONTENT_LENGTH + "个字");
+        }
+        return text;
+    }
+
+    @Override
     public Map<String, Object> selectTargetBrief(String targetType, Long targetId)
     {
         if (!Comment.isValidTargetType(targetType) || targetId == null)

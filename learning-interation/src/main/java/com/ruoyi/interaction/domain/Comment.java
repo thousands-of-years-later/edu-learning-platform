@@ -114,6 +114,12 @@ public class Comment implements Serializable
     /** 被回复人登录名（关联 sys_user 查出，非本表列） */
     private String replyUserName;
 
+    /** 评论人头像地址（关联 sys_user 查出，非本表列；未设置时为空串，客户端回首字占位） */
+    private String avatar;
+
+    /** 被回复人头像地址（关联 sys_user 查出，非本表列） */
+    private String replyUserAvatar;
+
     /** 该一级评论的二级回复（纯内存字段，非本表列；二级评论恒为 null） */
     private List<Comment> children;
 
@@ -245,6 +251,26 @@ public class Comment implements Serializable
     public void setReplyUserName(String replyUserName)
     {
         this.replyUserName = replyUserName;
+    }
+
+    public String getAvatar()
+    {
+        return avatar;
+    }
+
+    public void setAvatar(String avatar)
+    {
+        this.avatar = avatar;
+    }
+
+    public String getReplyUserAvatar()
+    {
+        return replyUserAvatar;
+    }
+
+    public void setReplyUserAvatar(String replyUserAvatar)
+    {
+        this.replyUserAvatar = replyUserAvatar;
     }
 
     /**

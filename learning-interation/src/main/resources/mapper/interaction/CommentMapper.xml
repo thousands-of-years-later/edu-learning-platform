@@ -18,6 +18,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="updateTime"    column="update_time"     />
 		<result property="userName"      column="user_name"       />
 		<result property="replyUserName" column="reply_user_name" />
+		<result property="avatar"        column="avatar"          />
+		<result property="replyUserAvatar" column="reply_user_avatar" />
 		<result property="targetTitle"   column="target_title"    />
 		<!-- children 是纯内存字段（本表没有这一列），由 CommentServiceImpl 组装，这里不映射 -->
 	</resultMap>
@@ -32,7 +34,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		select c.comment_id, c.user_id, c.target_type, c.target_id, c.parent_id, c.reply_user_id,
 		       c.content, c.status, c.del_flag, c.create_time, c.update_time,
 		       (select u.user_name from sys_user u where u.user_id = c.user_id) as user_name,
-		       (select u.user_name from sys_user u where u.user_id = c.reply_user_id) as reply_user_name
+		       (select u.user_name from sys_user u where u.user_id = c.reply_user_id) as reply_user_name,
+		       (select nullif(trim(u.avatar), '') from sys_user u where u.user_id = c.user_id) as avatar,
+		       (select nullif(trim(u.avatar), '') from sys_user u where u.user_id = c.reply_user_id) as reply_user_avatar
 		  from learning_comment c
 	</sql>
 
